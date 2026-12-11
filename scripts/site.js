@@ -85,7 +85,9 @@
     var past = cta ? !(cta.top >= 0 && cta.bottom <= W.innerHeight) : hero ? hero.getBoundingClientRect().bottom < W.innerHeight * 0.45 : W.scrollY > Math.min(420, W.innerHeight * 0.5);
     var on = past && !atFoot && !typing;
     bar.classList.toggle('is-on', on);
-    H.style.setProperty('--bottom-stack', on && !bar.classList.contains('is-off') ? bar.offsetHeight + 'px' : '0px');
+    // --bottom-stack: the strip the bar takes at the foot of the screen (the gap under it plus its height), so whatever
+    // must stay clear of it (the walk-in's skip, captions and tools) can stand above it
+    H.style.setProperty('--bottom-stack', on && !bar.classList.contains('is-off') ? Math.round((parseFloat(getComputedStyle(bar).bottom) || 0) + bar.offsetHeight) + 'px' : '0px');
   }
   if (bar) {
     W.addEventListener('scroll', updateBar, { passive: true }); W.addEventListener('resize', updateBar);
@@ -329,8 +331,9 @@
    - reading progress: a gold hairline fills left to right along the header's bottom edge, and along the top of the
      screen while the header is hidden (00-fx.js hides it on the way down)
    - back to top: a round navy plate with a gold ring that fills with the page. It waits until the first screen (on the
-     home page, the walk-in) is behind, stands above the quick-actions bar whenever the bar is up, steps aside while the
-     footer's legal text passes under it, and hands focus to the skip target once the page is back at the top
+     home page, the walk-in) is behind, stands beside the quick-actions bar while the bar is up (above it where the
+     centred bar leaves no room on the right), steps aside while the footer's legal text passes under it, and hands
+     focus to the skip target once the page is back at the top
    - [data-marquee]: runs faster while the page scrolls down and backwards while it scrolls up, then eases back to its own
      pace (Web Animations playbackRate on the existing CSS animation; left alone while .is-paused or .is-held)
    - [data-lit]: the words of a statement light up in reading order as it passes through the middle of the screen
@@ -371,7 +374,7 @@
   btt.innerHTML = '<span class="al-top__ring" aria-hidden="true"><span class="al-top__h al-top__h--r"><span></span></span><span class="al-top__h al-top__h--l"><span></span></span></span>' +
     '<svg class="al-top__ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5.6M6 11.4l6-6 6 6"/></svg>';
   if (ftr && ftr.parentNode) ftr.parentNode.insertBefore(btt, ftr.nextSibling); else B.appendChild(btt);
-  var bttOn = false, bttLift = -1, bttB = 16, bttR = 16, bttS = 44, barRest = 0, legal = null, showAt = 0, going = 0;
+  var bttOn = false, bttLift = -1, bttB = 16, bttR = 16, bttS = 44, barRest = 0, barMid = 0, barRight = 0, legal = null, showAt = 0, going = 0;
   var barUp = function () { return !!bar && bar.classList.contains('is-on') && !bar.classList.contains('is-off'); };
   // the page is back at the top: focus goes where the skip link points (#main), without another scroll
   function arrive() {
@@ -545,7 +548,10 @@
     showAt = Math.max(vh * 0.9, heroEnd - vh * 0.6);
     var bs = getComputedStyle(btt);
     bttB = parseFloat(bs.bottom) || 16; bttR = parseFloat(bs.right) || 16; bttS = btt.offsetHeight || 44;
-    if (bar) barRest = (parseFloat(getComputedStyle(bar).bottom) || 0) + bar.offsetHeight;
+    if (bar) {
+      var bb = parseFloat(getComputedStyle(bar).bottom) || 0;
+      barRest = bb + bar.offsetHeight; barMid = bb + bar.offsetHeight / 2; barRight = bar.getBoundingClientRect().right;
+    }
     var lg = ftr && $('.ftr__legal', ftr), r;
     if (lg) { r = lg.getBoundingClientRect(); legal = { t: r.top + sy, b: r.bottom + sy, l: r.left, r: r.right }; } else legal = null;
     lits.forEach(function (o) {
@@ -580,8 +586,10 @@
     if (Math.abs(pCur - p) < 0.0005) pCur = p; else more = true;
     if (now || Math.abs(pCur - pSet) > 0.0002) { pSet = pCur; v = pCur.toFixed(4); prog.style.setProperty('--al-p', v); btt.style.setProperty('--al-p', v); }
 
-    // 2: stand above the bar while it is up, never over the legal text, never before the first screen is behind
-    var lift = barUp() ? Math.max(0, Math.round(barRest + 12 - bttB)) : 0;
+    // 2: beside the bar while it is up and leaves room on the right (level with its middle), above it otherwise; never
+    // over the legal text, never before the first screen is behind
+    var lift = !barUp() ? 0 : barRight < vw - bttR - bttS - 12 ? Math.max(0, Math.round(barMid - bttB - bttS / 2))
+      : Math.max(0, Math.round(barRest + 12 - bttB));
     if (lift !== bttLift) { bttLift = lift; btt.style.setProperty('--al-lift', lift + 'px'); }
     var bTop = vh - bttB - bttS - lift, bBot = vh - bttB - lift, bL = vw - bttR - bttS, bR = vw - bttR;
     var overLegal = !!legal && bL < legal.r + 8 && bR > legal.l - 8 && bTop < legal.b - sy + 8 && bBot > legal.t - sy - 8;

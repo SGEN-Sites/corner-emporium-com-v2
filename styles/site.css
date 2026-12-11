@@ -426,29 +426,49 @@ html.gate-pending .gate__emblem,.gate.is-open .gate__emblem{animation:sign-on 1.
 .door::after{content:"";grid-column:2;grid-row:1/3;width:10px;height:10px;border-top:1.5px solid var(--gold);border-right:1.5px solid var(--gold);rotate:45deg;transition:translate .35s var(--ease)}
 .gate__stay{min-height:44px;margin-top:14px;padding:8px 12px;border:0;background:none;color:var(--soft);text-decoration:underline;text-underline-offset:.25em;cursor:pointer}
 
-/* ---------- sticky bar: a sign plate. Phones: a full-width bottom bar of four plates. From 900px: a compact dock at the
-   bottom right (Shop Now keeps its words; call, directions and hours become icons, their names kept for screen readers
-   and as tooltips), so it never sits over centred headings and buttons. */
-.bar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));z-index:60;width:min(760px,calc(100% - 24px));transform:translate(-50%,170%);opacity:0;visibility:hidden;transition:transform .55s var(--ease),opacity .3s,visibility .55s}
+/* ---------- sticky bar (round 4, owner: the old dock was "too small and it should be centered"): one wide plate centred
+   at the foot of the screen, .97 opaque, the buttons kept as the site's plates. From 700px: the sign's emblem, where to
+   pick up and today's status (a link to the hours; site.js writes the status), then Shop now, Call, Directions and the
+   close. Phones: Shop now wide, Call and Directions as icons (their names kept for screen readers and as tooltips).
+   site.js hides it for the gate, the drawer, the cart, a sheet, a form being typed in and the footer. */
+.bar{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));z-index:60;width:min(1080px,calc(100% - 2 * max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))));transform:translate(-50%,170%);opacity:0;visibility:hidden;transition:transform .55s var(--ease),opacity .3s,visibility .55s}
 .bar.is-on{transform:translate(-50%,0);opacity:1;visibility:visible}
 html.gate-open .bar,html.drawer-open .bar,.cart-open .bar,.sheet-up .bar,.bar.is-off{transform:translate(-50%,170%)!important;opacity:0!important;visibility:hidden!important}
-.bar__in{position:relative;display:grid;grid-template-columns:1.25fr 1fr 1.1fr 1.4fr 50px;gap:4px;padding:5px;border-radius:var(--r-sm);background:rgba(14,20,64,.9);-webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%);border:1px solid var(--gline);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 60px -20px rgba(0,0,0,.85)}
-.bar__btn{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:6px 10px;border-radius:var(--r-xs);color:var(--paper);font:600 14.5px/1.15 var(--fb);text-decoration:none;text-align:center;transition:background-color .3s,color .3s}
-.bar__btn .ic{width:19px;height:19px;transition:translate .35s var(--ease)}
-.bar__btn:focus-visible{background:rgba(245,247,252,.08);color:var(--gold)}
-.bar__btn--shop{background:var(--gold);color:var(--navy);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13.5px;box-shadow:inset 0 0 0 1px rgba(22,31,90,.16),inset 0 1px 0 rgba(255,255,255,.5)}.bar__btn--shop:focus-visible{background:var(--gold2);color:var(--navy)}
-.bar__hrs{display:grid;text-align:left}.bar__hrs small{font-size:13px;font-weight:500;color:var(--mute)}.bar__mini{display:none}
-.bar__x{display:grid;place-items:center;border:0;border-radius:var(--r-xs);background:none;color:var(--mute);cursor:pointer;transition:color .25s,background-color .25s}.bar__x .ic{width:17px;height:17px;transition:rotate .4s var(--ease)}.bar__x:focus-visible{color:var(--gold)}
-@media (min-width:56.25em){
-  .bar{left:auto;right:max(20px,env(safe-area-inset-right));width:auto;transform:translateY(170%)}
-  .bar.is-on{transform:none}
-  html.gate-open .bar,html.drawer-open .bar,.cart-open .bar,.sheet-up .bar,.bar.is-off{transform:translateY(170%)!important}
-  .bar__in{grid-template-columns:auto repeat(3,48px) 44px;gap:2px;padding:5px}
-  .bar__btn{min-height:48px}
-  .bar__btn--shop{padding:6px 18px 6px 16px}
-  .bar__btn:not(.bar__btn--shop){padding:0}
-  .bar__btn:not(.bar__btn--shop)>span:not(.sr-only){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bar__in{position:relative;display:flex;align-items:center;gap:14px;padding:6px;border-radius:var(--r-lg);background:rgba(14,20,64,.97);border:1px solid var(--gline);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 60px -20px rgba(0,0,0,.85),0 0 0 1px rgba(0,0,0,.25)}
+.bar__id{display:none}
+.bar__acts{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.bar__btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;min-width:48px;min-height:48px;padding:0 12px;border-radius:var(--pill);color:var(--paper);font:600 15px/1.1 var(--fb);text-decoration:none;white-space:nowrap;transition:background-color .3s,color .3s,box-shadow .3s}
+.bar__btn .ic{width:19px;height:19px;flex:none;transition:translate .35s var(--ease)}
+.bar__btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bar__btn--shop{flex:1;padding:0 10px;background:var(--gold);color:var(--navy);font-weight:700;font-size:13.5px;letter-spacing:.04em;text-transform:uppercase;box-shadow:inset 0 0 0 1px rgba(22,31,90,.16),inset 0 1px 0 rgba(255,255,255,.5),0 12px 28px -14px rgba(240,211,83,.6)}
+.bar__btn--shop .ic{width:18px;height:18px}.bar__btn--shop:focus-visible{background:var(--gold2)}
+.bar__btn--line{background:rgba(245,247,252,.04);box-shadow:inset 0 0 0 1px var(--line2)}.bar__btn--line .ic{color:var(--gold)}
+.bar__lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bar__x{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer;transition:color .25s,background-color .25s}.bar__x .ic{width:17px;height:17px;transition:rotate .4s var(--ease)}.bar__x:focus-visible{color:var(--gold);outline:2px solid var(--gold);outline-offset:1px}
+@media (max-width:22.4375em){.bar__btn--shop .ic{display:none}}
+@media (min-width:43.75em){
+  .bar{bottom:max(16px,env(safe-area-inset-bottom));width:min(1080px,calc(100% - 2 * max(16px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))))}
+  .bar__in{min-height:80px;padding:10px 12px 10px 10px;border-radius:var(--r-xl)}
+  .bar__id{display:flex;align-items:center;gap:14px;flex:1;min-width:0;min-height:56px;padding-right:6px;border-radius:var(--r);color:var(--paper);text-decoration:none}
+  .bar__id:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  .bar__mark{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 50% 28%,var(--navy2),var(--night) 72%);box-shadow:inset 0 0 0 1.5px rgba(240,211,83,.5),0 0 22px -4px rgba(240,211,83,.25);transition:box-shadow .3s}
+  .bar__mark img{display:block;width:36px;height:auto}
+  .bar__txt{display:grid;gap:5px;min-width:0}
+  .bar__h{display:flex;align-items:baseline;gap:10px;white-space:nowrap;font:600 17px/1.2 var(--fb);color:var(--paper)}
+  .bar__k{font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+  .bar__st{display:flex;align-items:center;gap:8px;white-space:nowrap;font:500 14px/1.3 var(--fb);color:var(--soft)}
+  .bar__st.is-closed .status__dot{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor;animation:none}
+  .bar__21{display:none}
+  .bar__acts{flex:none;gap:8px}
+  .bar__btn{min-height:52px}
+  .bar__btn--shop{flex:none;gap:10px;padding:0 22px 0 26px;font-size:14px;letter-spacing:.06em}
 }
+@media (min-width:43.75em) and (max-width:59.9375em){.bar__k{display:none}}
+@media (min-width:56.25em){
+  .bar__btn--line{gap:10px;padding:0 20px 0 18px}
+  .bar__lbl{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+}
+@media (min-width:64em){.bar__21{display:inline}}
 
 /* ---------- footer: the closing line under a floating tulip, the map of the site, the full warning, the skyline */
 .ftr{position:relative;isolation:isolate;background:radial-gradient(80% 55% at 50% 0%,rgba(34,48,122,.42),transparent 72%),radial-gradient(60% 40% at 85% 100%,rgba(92,122,255,.08),transparent 70%),var(--night);color:var(--paper);overflow:clip}
@@ -511,9 +531,10 @@ html.gate-open .bar,html.drawer-open .bar,.cart-open .bar,.sheet-up .bar,.bar.is
   .sec--paper .chip:not(.is-on):not([aria-current]):hover{border-color:var(--navy)}
   .ftr__social a:hover{border-color:var(--gold);color:var(--gold);background:rgba(240,211,83,.07);translate:0 var(--rise)}
   .door:hover{background:rgba(240,211,83,.07);border-color:rgba(240,211,83,.7);translate:0 var(--rise)}.door:hover::after{translate:3px 0}
-  .bar__btn:not(.bar__btn--shop):hover{background:rgba(245,247,252,.08);color:var(--gold)}.bar__btn:hover .ic{translate:0 var(--rise)}
-  .bar__btn--shop:hover{background:var(--gold2)}
+  .bar__btn--line:hover{background:rgba(240,211,83,.07);box-shadow:inset 0 0 0 1px rgba(240,211,83,.7);color:var(--gold)}.bar__btn:hover .ic{translate:0 var(--rise)}
+  .bar__btn--shop:hover{background:var(--gold2)}.bar__btn--shop:hover .ic{translate:var(--nudge) 0}
   .bar__x:hover{color:var(--gold);background:rgba(245,247,252,.06)}.bar__x:hover .ic{rotate:90deg}
+  .bar__id:hover .bar__mark{box-shadow:inset 0 0 0 1.5px var(--gold),0 0 26px -2px rgba(240,211,83,.45)}.bar__id:hover [data-status-text]{text-decoration:underline;text-underline-offset:.22em}
   .hv-lift:hover{translate:0 var(--lift);border-color:var(--gline);box-shadow:0 30px 50px -28px rgba(0,0,0,.6),0 0 0 1px rgba(240,211,83,.22)}
   .hv-lift:hover .ibadge{scale:1.06;box-shadow:inset 0 0 0 1px var(--gold),0 0 24px rgba(240,211,83,.3)}
   .hv-zoom:hover img,.hv-lift:hover .hv-zoom img{scale:var(--zoom)}
@@ -582,12 +603,6 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
   .row-btns{display:grid;justify-content:normal}.row-btns .btn{width:100%}
   .ftr__close .row-btns .btn{width:100%}
   .ftr__cols{grid-template-columns:1fr 1fr}.ftr__col li a{min-height:44px;min-width:44px}
-  .bar{left:0;right:0;bottom:0;width:100%;transform:translateY(120%)}.bar.is-on{transform:none}
-  html.gate-open .bar,html.drawer-open .bar,.cart-open .bar,.sheet-up .bar,.bar.is-off{transform:translateY(120%)!important}
-  .bar__in{grid-template-columns:repeat(4,minmax(0,1fr)) 44px;gap:3px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-radius:0;border-width:1px 0 0;background:rgba(14,20,64,.97)}
-  .bar__btn{flex-direction:column;gap:3px;min-height:58px;padding:6px 2px;border-radius:var(--r-xs);font-size:13px;background:rgba(245,247,252,.04);box-shadow:inset 0 0 0 1px var(--line)}
-  .bar__btn--shop{background:var(--gold);box-shadow:inset 0 0 0 1px rgba(22,31,90,.16),inset 0 1px 0 rgba(255,255,255,.5);font-size:13px;letter-spacing:.04em}
-  .bar__hrs{text-align:center}.bar__hrs small:not(.bar__mini){display:none}.bar__mini{display:block!important}
   .ftr{padding-bottom:84px}
   .ftr__legal{padding:22px 18px}
   .gate__card{padding:28px 22px}
@@ -811,21 +826,21 @@ html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al
 /* ---------- home-fx.css (V2 Golden Hour, home only; docs/v2-direction.md)
    hk-: the kinetic band between the pickup steps and the reviews (components/home-kinetic.mjs). A full-bleed deep-navy
         band lit like the sign: two rows of giant Caligor type, row one solid paper white, row two a gold outline with a
-        faint gold haze, and the shop's product cut-outs and gold tulips floating at three depths (behind the type, level
-        with it, in front of it), the near ones over a pool of the display cases' blue light. The script
+        faint gold haze, and two small gold tulips, one in the margin above the words and one below (round 4c: the product
+        cut-outs that floated here were removed at the owner's request; the rows and the band were tightened). The script
         (02-home-fx.js, [data-hk]) adds .hk--live, and .is-on while the band is on screen: it slides the rows opposite ways
-        with the scroll and moves each object at its own depth; the bob is CSS and runs only while .is-on. Without the
+        with the scroll and drifts the tulips sideways; the bob is CSS and runs only while .is-on. Without the
         script, and under reduced motion, the rows stand composed at their --hk-x offsets and nothing moves. The rows are
         clipped by the band, never by the page.
    The pickup sequence is styled in pickup-steps.css; the review stars and the map route in home-bottom.css. */
 
-.hk{position:relative;isolation:isolate;overflow:hidden;overflow:clip;height:clamp(520px,80vh,880px);color:var(--txt);background:radial-gradient(58% 64% at 50% 50%,rgba(46,63,150,.5),transparent 72%),radial-gradient(36% 46% at 6% 100%,rgba(124,195,238,.1),transparent 70%),radial-gradient(34% 44% at 96% 0%,rgba(240,211,83,.08),transparent 70%),linear-gradient(180deg,var(--navy0),var(--night) 46%,var(--navy0))}
+.hk{--hk-fs:clamp(60px,12vw,216px);position:relative;isolation:isolate;overflow:hidden;overflow:clip;height:calc(var(--hk-fs) * 1.64 + clamp(104px,12vw,190px));color:var(--txt);background:radial-gradient(58% 64% at 50% 50%,rgba(46,63,150,.5),transparent 72%),radial-gradient(36% 46% at 6% 100%,rgba(124,195,238,.1),transparent 70%),radial-gradient(34% 44% at 96% 0%,rgba(240,211,83,.08),transparent 70%),linear-gradient(180deg,var(--navy0),var(--night) 46%,var(--navy0))}
 /* the lit seam where the navy pickup section ends */
 .hk__seam{position:absolute;top:0;left:0;right:0;z-index:4;height:1px;background:linear-gradient(90deg,transparent,rgba(240,211,83,.62) 50%,transparent);box-shadow:0 0 18px 1px rgba(240,211,83,.28)}
 .hk__stage{position:absolute;inset:0}
 
-/* ---------- the rows */
-.hk__rows{position:absolute;left:0;right:0;top:50%;z-index:2;display:grid;gap:.06em;translate:0 -50%;font:400 clamp(60px,12vw,216px)/.92 var(--fd);letter-spacing:.01em;text-transform:uppercase;pointer-events:none;user-select:none}
+/* ---------- the rows: centred on the letters' ink (Caligor's capitals sit .067em low in their tight line box, measured) */
+.hk__rows{position:absolute;left:0;right:0;top:50%;z-index:2;display:grid;gap:0;translate:0 calc(-50% - .067em);font:400 var(--hk-fs)/.82 var(--fd);letter-spacing:.01em;text-transform:uppercase;pointer-events:none;user-select:none}
 .hk__row{white-space:nowrap}
 .hk__track{display:inline-flex;align-items:center;transform:translate3d(var(--hk-x,0),0,0)}
 .hk__seq{display:inline-flex;align-items:center}
@@ -841,36 +856,36 @@ html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al
   .hk__row--b .hk__w{color:transparent;-webkit-text-stroke:max(1.2px,.011em) var(--gold);text-shadow:0 0 .2em rgba(240,211,83,.2)}
 }
 
-/* ---------- the floating things: behind the type (z 1) or in front of it (z 3) */
-.hk__obj{position:absolute;left:var(--x);top:var(--y);z-index:1;width:var(--w);translate:-50% -50%;transform:rotate(var(--r,0deg))}
+/* ---------- the tulips: behind the type (z 1) or in front of it (z 3) */
+.hk__obj{position:absolute;left:var(--x);z-index:1;width:var(--w);translate:-50% -50%;transform:rotate(var(--r,0deg))}
+/* each tulip is centred in the margin above or below the words: the letters' ink is 1.772 times the type size tall
+   (measured at 320 to 1440 px) and centred in the band, so each margin is (band - ink) / 2 at every width */
+.hk__obj--top{top:calc((100% - 1.772 * var(--hk-fs)) / 4)}
+.hk__obj--bot{top:calc(100% - (100% - 1.772 * var(--hk-fs)) / 4)}
 .hk__obj--front{z-index:3}
 .hk__bob{position:relative}
-.hk__pic,.hk__pic img,.hk__emblem{display:block;width:100%;height:auto}
-.hk__obj--front .hk__pic img{filter:drop-shadow(0 22px 22px rgba(3,6,24,.62))}
-.hk__obj--back .hk__pic img{filter:brightness(.74) saturate(.82) drop-shadow(0 12px 14px rgba(3,6,24,.5))}
-/* the display cases' blue light, pooled under the near products (it stays while the product bobs above it) */
-.hk__obj--front:not(.hk__obj--tulip)::before{content:"";position:absolute;left:4%;right:4%;bottom:-12%;height:30%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(124,195,238,.3),rgba(124,195,238,0));pointer-events:none}
+.hk__emblem{display:block;width:100%;height:auto}
 .hk__emblem{filter:drop-shadow(0 0 16px rgba(240,211,83,.38)) drop-shadow(0 12px 16px rgba(3,6,24,.55))}
 .hk__obj--back .hk__emblem{opacity:.62}
 
 /* ---------- live (the script): rows and objects on their own layers, a slow bob that runs only while on screen */
 .hk--live .hk__track,.hk--live .hk__obj{will-change:transform}
-@keyframes hk-bob{from{transform:translate3d(0,-7px,0) rotate(-1.4deg)}to{transform:translate3d(0,8px,0) rotate(1.4deg)}}
+/* a small bob (4 px each way): the tightened band's margins leave the tulips about 10 px of room either side */
+@keyframes hk-bob{from{transform:translate3d(0,-4px,0) rotate(-1.4deg)}to{transform:translate3d(0,4px,0) rotate(1.4deg)}}
 @media (prefers-reduced-motion:no-preference){
   .hk--live .hk__bob{animation:hk-bob var(--bt,8s) var(--ease-io) var(--bd,0s) infinite alternate;animation-play-state:paused}
   /* .is-rest: five seconds after the last scroll (02-home-fx.js), so the bob never runs on its own (WCAG 2.2.2) */
   .hk--live.is-on:not(.is-held):not(.is-rest) .hk__bob{animation-play-state:running}
 }
 
-/* ---------- phones: a shorter band, larger type for the width, five things placed for the narrow frame */
+/* ---------- phones: a shorter band, larger type for the width, only the top tulip */
 @media (max-width:43.6875em){
-  .hk{height:clamp(400px,62vh,560px)}
-  .hk__rows{font-size:17vw}
-  .hk__obj{left:var(--xm,var(--x));top:var(--ym,var(--y));width:var(--wm,var(--w))}
+  .hk{--hk-fs:17vw;height:calc(var(--hk-fs) * 1.64 + 112px)}
+  .hk__obj{left:var(--xm,var(--x));width:var(--wm,var(--w))}
   .hk__obj--nm{display:none}
 }
 
-/* ---------- reduced motion: composed rows, still products */
+/* ---------- reduced motion: composed rows, still tulips */
 @media (prefers-reduced-motion:reduce){
   .hk__track{transform:translate3d(var(--hk-x,0),0,0)!important}
   .hk__obj{transform:rotate(var(--r,0deg))!important}
@@ -1032,7 +1047,7 @@ html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al
    Wide = landscape from 700px; tall = phones and portrait tablets (the photo is cropped to the sign and the stack). */
 
 /* ====================================================================== the approach: shared */
-.ap{--ap-pos:62% 35%;--ap-bot:clamp(28px,5.5vh,64px);--ap-cap:clamp(40px,9vh,104px);position:relative;background:var(--night);color:var(--txt)}
+.ap{--ap-pos:62% 35%;--ap-bot:clamp(28px,5.5vh,64px);--ap-cap:calc(clamp(40px,9vh,104px) + var(--bottom-stack,0px));position:relative;background:var(--night);color:var(--txt)}
 .ap__stage{position:relative}
 .ap__ext{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;min-height:max(640px,min(100svh,1040px));overflow:clip;background:var(--deep)}
 .ap__view{position:absolute;inset:0;overflow:hidden}
@@ -1113,6 +1128,22 @@ html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al
 .ap-beat__tag{margin-left:8px;color:var(--soft);letter-spacing:.2em}
 .ap-beat__h{margin-top:14px;font:400 clamp(26px,2.5vw,40px)/1.04 var(--fd);letter-spacing:.01em;color:var(--txt);text-wrap:balance}
 .ap-beat__p{margin-top:12px;max-width:42ch;font-size:16.5px;line-height:1.6;color:var(--soft);text-wrap:pretty}
+/* phones, the plain sequence (reduced motion, or no script): the five beats are a swipe carousel, one beat at a time,
+   each snapping into place (round 4d, owner: "on mobile this section can be a carousel instead"), with dots under it
+   (hero.js). Live, the walk shows the beats one at a time over the photos instead. */
+@media (max-width:699px){
+  .ap:not(.is-live) .ap__beats{display:flex;gap:0;width:auto;margin:0;padding-inline:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .ap:not(.is-live) .ap__beats::-webkit-scrollbar{display:none}
+  .ap:not(.is-live) .ap-beat{flex:0 0 100%;padding:18px var(--gut) 0;border-top:0;scroll-snap-align:start;scroll-snap-stop:always}
+  .ap:not(.is-live) .ap-beat::before{content:"";position:absolute;top:0;left:var(--gut);right:var(--gut);border-top:1px solid var(--line2)}
+  .ap:not(.is-live) .ap__beats:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+}
+.ap__dots{display:flex;justify-content:center;margin:10px auto 0}
+.ap__dots[hidden]{display:none}
+.ap__dot{position:relative;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer}
+.ap__dot::before{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;translate:-50% -50%;border-radius:4px;background:rgba(245,247,252,.34);transition:width .25s var(--ease),background-color .25s}
+.ap__dot[aria-current="true"]::before{width:22px;background:var(--gold)}
+.ap__dot:focus-visible{outline:2px solid var(--gold);outline-offset:-8px;border-radius:10px}
 
 /* the walk's four scenes after the front (the lot, the view in from the door, the room, the counter): images the
    owner's team supplied. Plain: a grid of framed 3:2 pictures after the beats,
@@ -1178,7 +1209,7 @@ html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al
 /* the five beats become captions over the scene, bottom left, one at a time (hero.js fades them by scroll) */
 .ap.is-live .ap__beats{position:absolute;inset:0;z-index:5;display:block;width:auto;margin:0;padding:0;pointer-events:none}
 .ap.is-live .ap__beats::before{content:"";position:absolute;inset:0;opacity:var(--ap-scrim,0);background:linear-gradient(0deg,rgba(14,20,64,.9) 0%,rgba(14,20,64,.5) 26%,rgba(14,20,64,0) 54%),linear-gradient(90deg,rgba(14,20,64,.62) 0%,rgba(14,20,64,.2) 34%,rgba(14,20,64,0) 56%)}
-.ap.is-live .ap-beat{position:absolute;left:max(var(--gut),calc((100% - 1360px) / 2));bottom:var(--ap-cap);width:min(36rem,calc(100% - 2 * var(--gut) - 56px));padding-top:0;border-top:0;opacity:0;visibility:hidden}
+.ap.is-live .ap-beat{position:absolute;left:max(var(--gut),calc((100% - 1360px) / 2));bottom:var(--ap-cap);width:min(36rem,calc(100% - 2 * var(--gut) - 56px));padding-top:0;border-top:0;opacity:0;visibility:hidden;transition:bottom .4s var(--ease)}
 .ap.is-live .ap-beat.is-on{visibility:visible}
 .ap.is-live .ap-beat__n{font-size:13px}
 .ap.is-live .ap-beat__h{font-size:clamp(34px,4.2vw,68px);line-height:.98;text-shadow:0 2px 30px rgba(14,20,64,.5)}
@@ -1216,7 +1247,7 @@ html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al
 }
 
 /* the last line: centred low over the counter, then the counter section takes over */
-.ap.is-live .ap__end{position:absolute;left:max(var(--gut),calc((100% - 1360px) / 2));bottom:var(--ap-cap);z-index:6;width:min(40rem,calc(100% - 2 * var(--gut)));margin:0;padding:0;opacity:0;visibility:hidden}
+.ap.is-live .ap__end{position:absolute;left:max(var(--gut),calc((100% - 1360px) / 2));bottom:var(--ap-cap);z-index:6;width:min(40rem,calc(100% - 2 * var(--gut)));margin:0;padding:0;opacity:0;visibility:hidden;transition:bottom .4s var(--ease)}
 .ap.is-live .ap__end.is-on{visibility:visible}
 .ap.is-live .ap__end-h{font-size:clamp(40px,5.2vw,86px)}
 .ap__fade{display:none}
@@ -1233,7 +1264,9 @@ html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al
 .ap-rail__t.is-now .ap-rail__lbl{opacity:1;translate:0 0;color:var(--gold)}
 
 /* skip: always there while the walk is pinned */
-.ap.is-live .ap__skip{position:absolute;left:50%;bottom:clamp(16px,2.6vh,28px);z-index:7;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;translate:-50% 0;border-radius:var(--r-xs,3px);font:700 13px/1 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--soft);text-decoration:none;background:rgba(14,20,64,.42);border:1px solid var(--line);transition:color .3s,border-color .3s,opacity .4s,visibility .4s}
+/* the quick-actions bar is centred at the foot of the screen: Skip and the captions stand above it while it is up
+   (--bottom-stack, set by site.js, is 0 while it is down) */
+.ap.is-live .ap__skip{position:absolute;left:50%;bottom:calc(clamp(16px,2.6vh,28px) + var(--bottom-stack,0px));z-index:7;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;translate:-50% 0;border-radius:var(--r-xs,3px);font:700 13px/1 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--soft);text-decoration:none;background:rgba(14,20,64,.42);border:1px solid var(--line);transition:color .3s,border-color .3s,opacity .4s,visibility .4s,bottom .4s var(--ease)}
 .ap.is-live .ap__skip .ic{width:16px;height:16px}
 .ap.is-live .ap__skip:focus-visible{color:var(--gold);border-color:var(--gold)}
 .ap.is-live .ap__skip.is-off{opacity:0;visibility:hidden}

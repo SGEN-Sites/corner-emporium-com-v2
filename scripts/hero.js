@@ -1,7 +1,7 @@
 /* hero.js (V2 "Golden Hour", HOME-A): THE APPROACH, a walk from the lot to the counter (markup: components/
    home-top.mjs; styles: components/home-top.css).
-   - The walk: on load (unless the reader prefers reduced motion, arrived on an anchor, or the page is already scrolled)
-     the section gets .is-live: a tall track with a pinned stage. Scroll progress p (0..1) drives, through one passive
+   - The walk: on load (unless the reader prefers reduced motion; round 4d: also when the page opens further down, on a
+     link or a reload) the section gets .is-live: a tall track with a pinned stage. Scroll progress p (0..1) drives, through one passive
      scroll listener and one requestAnimationFrame: the copy lifting away (0.07..0.22), the camera pushing in on the
      sign and the painted stack (0.10..0.27), then four scenes the owner's team supplied, each fading in full frame
      over the one before: the lot (0.19..0.27), the view in from the door (0.35..0.42), the room (0.50..0.57), the
@@ -58,6 +58,23 @@
     ct.addEventListener('touchend', function () { clearTimeout(ctt); ctt = setTimeout(function () { ct.classList.remove('is-touch'); }, 2600); }, { passive: true });
   }
 
+  /* the beats as a carousel: on a phone the plain sequence's five beats are a swipe carousel (home-top.css; round 4d,
+     owner: "on mobile this section can be a carousel instead"). Its dots show only while it is one (a phone, the walk
+     not live: reduced motion), follow the swipe and move it; the list takes focus then, so arrow keys scroll it too. */
+  var list = q('[data-ap-beats]'), dotsBox = q('[data-ap-dots]'), PHQ = W.matchMedia('(max-width: 699px)');
+  var syncDots = function () {};
+  if (list && dotsBox) (function () {
+    var dots = [].slice.call(dotsBox.querySelectorAll('[data-ap-dot]')), raf = 0;
+    function on() { return PHQ.matches && !ap.classList.contains('is-live'); }
+    function cur() { return Math.max(0, Math.min(dots.length - 1, Math.round(list.scrollLeft / (list.clientWidth || 1)))); }
+    function paint() { var i = cur(); dots.forEach(function (b, j) { if (j === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); }
+    syncDots = function () { var o = on(); dotsBox.hidden = !o; if (o) { list.setAttribute('tabindex', '0'); paint(); } else list.removeAttribute('tabindex'); };
+    dots.forEach(function (b, j) { b.addEventListener('click', function () { list.scrollTo({ left: j * list.clientWidth, behavior: RMQ.matches ? 'auto' : 'smooth' }); }); });
+    list.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; if (on()) paint(); }); }, { passive: true });
+    if (PHQ.addEventListener) PHQ.addEventListener('change', function () { syncDots(); }); else if (PHQ.addListener) PHQ.addListener(function () { syncDots(); });
+    syncDots();
+  })();
+
   if (RMQ.matches || !plate || !img) return;
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -68,10 +85,17 @@
 
   /* ============================================================ the walk */
   var LIVE = false;
-  var hashed = W.location.hash && W.location.hash.length > 1;
-  if (!hashed && 'IntersectionObserver' in W && W.requestAnimationFrame && track && stage && scenes.length && (W.scrollY || root.scrollTop || 0) < W.innerHeight * 0.5) {
+  /* round 4d (owner: "fix the walk in effect on mobile view"): the walk runs however the page opens. It used to stay
+     the plain sequence when the page opened on a link to a place further down (#counter, after "Skip to the counter")
+     or already scrolled (a reload, the back button), which on a phone showed the walk as a list. Now it goes live; a
+     link to a place below it is followed again once the walk has its full height (a reload or the back button restores
+     the reader's place by itself, so only a fresh visit is moved). */
+  var hashT = null, nav = W.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+  try { hashT = W.location.hash.length > 1 ? d.getElementById(decodeURIComponent(W.location.hash.slice(1))) : null; } catch (e) { hashT = null; }
+  if ('IntersectionObserver' in W && W.requestAnimationFrame && track && stage && scenes.length) {
     ap.classList.add('is-live'); LIVE = true;
   }
+  syncDots();
 
   var H = 0, tall = false, P = 0, SE = 1.6, LIFT = 0;
   /* captions: when each one is on (fades take 0.03 at each end) */
@@ -300,9 +324,14 @@
     if (dctx) dctx.clearRect(0, 0, DW, DH);
     [copy, plate, dusk, ext, tools, fade, end].concat(beats, scenes.map(function (x) { return x.el; }), scenes.map(function (x) { return x.cam; }), scenes.map(function (x) { return x.frame; })).forEach(function (el) { if (el) el.removeAttribute('style'); });
     ap.style.removeProperty('--ap-p'); ap.style.removeProperty('--ap-scrim');
+    syncDots();
   }
   if (LIVE) {
-    measure(); P = Pt = progress(); render();
+    measure();
+    if (hashT && !ap.contains(hashT) && (!nav || nav.type === 'navigate')) {
+      try { hashT.scrollIntoView({ block: 'start', behavior: 'instant' }); } catch (e) { hashT.scrollIntoView(true); }
+    }
+    P = Pt = progress(); render();
     W.addEventListener('scroll', queue, { passive: true });
     var mr; W.addEventListener('resize', function () { clearTimeout(mr); mr = setTimeout(function () { if (!LIVE) return; measure(); queue(); }, 80); });
     if (TALLQ.addEventListener) TALLQ.addEventListener('change', function () { if (LIVE) { measure(); queue(); } });
