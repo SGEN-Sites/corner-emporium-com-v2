@@ -3,15 +3,17 @@
    - The walk: on load (unless the reader prefers reduced motion, arrived on an anchor, or the page is already scrolled)
      the section gets .is-live: a tall track with a pinned stage. Scroll progress p (0..1) drives, through one passive
      scroll listener and one requestAnimationFrame: the copy lifting away (0.07..0.22), the camera pushing in on the
-     sign and the painted stack (0.10..0.50, speeding up from 0.30), the room inside (the client's photo) fading in
-     over it full frame as it does (0.30..0.47: one smooth zoom and crossfade, no hard edges, the camera still moving
-     forward; it aims at the sign, never at a door or lot position), then the camera in the room drifting, panning and
-     pushing to the Pick-up here counter (0.50..0.85), and the last frame (0.86..1). The five captions fade in and out
+     sign and the painted stack (0.10..0.27), then four scenes the owner's team supplied (each labelled as an AI
+     placeholder), each fading in full frame over the one before: the lot (0.19..0.27), the view in from the door
+     (0.35..0.42), the room (0.50..0.57), the counter (0.65..0.72). Each change is one smooth zoom and crossfade, no
+     hard edges, the camera still moving forward: a scene creeps toward its counters while it is on screen and pushes a
+     little faster while the next fades in over it, never far enough to lose them. It aims at the sign, the middle of
+     the lot and the counters, never at a door or an entrance position. Then the last frame (0.87..1). The five captions fade in and out
      on their own windows; a rail shows where you are; "Skip to the counter" is always there. Transforms and opacity
      only.
    - The sky: once the page has loaded and gone quiet, a slow loop of the evening sky (a muted video every non-sky
      pixel of which is this same photo, shown through a CSS mask of the photo's sky), so the building, the sign and the
-     stack never change by a pixel; its "Sky animated with AI" chip shows only while it plays. Small dark birds drift
+     stack never change by a pixel. Small dark birds drift
      across the open sky, and now and then an airliner crosses the top, on a canvas under the same mask.
    - The pointer: the photo leans a few pixels toward it, a soft amber light follows it, and the heading's letters near
      it lift and warm to gold (a light crosses the words when the pointer arrives).
@@ -24,10 +26,12 @@
   function q(s) { return ap.querySelector(s); }
   var track = q('[data-ap-track]'), stage = q('[data-ap-stage]'), ext = q('[data-ap-ext]');
   var plate = q('[data-ap-plate]'), cv = q('[data-ap-birds]'), img = q('.hero__pic img');
-  var skyBox = q('[data-ap-sky]'), chip = q('[data-ap-ai]'), ticker = d.querySelector('[data-ap-ticker]');
+  var skyBox = q('[data-ap-sky]'), ticker = d.querySelector('[data-ap-ticker]');
   var btn = q('[data-ap-pause]'), lab = q('[data-ap-pause-label]'), h1 = q('.ap__h');
   var copy = q('[data-ap-copy]'), warm = q('[data-ap-warm]'), dusk = q('[data-ap-dusk]');
-  var door = q('[data-ap-door]'), cam = q('[data-ap-cam]'), fill = q('[data-ap-fill]'), fade = q('[data-ap-fade]');
+  var tools = q('[data-ap-tools]'), fade = q('[data-ap-fade]');
+  /* the four scenes after the front, in order (each later one sits over the earlier) */
+  var scenes = [].slice.call(ap.querySelectorAll('[data-ap-sc]')).map(function (el) { return { el: el, k: el.getAttribute('data-ap-sc'), cam: el.querySelector('[data-ap-sc-cam]'), frame: el.querySelector('.ap-sc__frame') }; });
   var beats = [].slice.call(ap.querySelectorAll('[data-ap-beat]')), end = q('[data-ap-end]');
   var ticks = [].slice.call(ap.querySelectorAll('[data-ap-tick]')), skip = q('[data-ap-skip]');
   var RMQ = W.matchMedia('(prefers-reduced-motion: reduce)'), FINE = W.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -57,44 +61,43 @@
   /* ============================================================ the walk */
   var LIVE = false;
   var hashed = W.location.hash && W.location.hash.length > 1;
-  if (!hashed && 'IntersectionObserver' in W && W.requestAnimationFrame && track && stage && door && cam && (W.scrollY || root.scrollTop || 0) < W.innerHeight * 0.5) {
+  if (!hashed && 'IntersectionObserver' in W && W.requestAnimationFrame && track && stage && scenes.length && (W.scrollY || root.scrollTop || 0) < W.innerHeight * 0.5) {
     ap.classList.add('is-live'); LIVE = true;
   }
 
-  var Wd = 0, H = 0, tall = false, G = null, P = 0, SE = 1.6;
+  var H = 0, tall = false, P = 0, SE = 1.6, LIFT = 0;
   /* captions: when each one is on (fades take 0.03 at each end) */
-  var WIN = { stack: [0.13, 0.235], lot: [0.235, 0.33], door: [0.33, 0.49], room: [0.51, 0.665], counter: [0.675, 0.86] };
-  /* the camera in the room: [p, scale, focus x, focus y (fractions of the photo), where the focus sits (fractions of the frame)] */
-  /* it arrives at the cover fit and keeps creeping forward through the crossfade, so the motion never reverses */
-  var CAM_W = [[0.3, 1, 0.47, 0.52, 0.5, 0.52], [0.5, 1.035, 0.47, 0.52, 0.5, 0.52], [0.64, 1.07, 0.55, 0.54, 0.52, 0.52], [0.8, 1.6, 0.764, 0.565, 0.6, 0.47], [1, 1.68, 0.764, 0.565, 0.6, 0.47]];
-  var CAM_T = [[0.3, 1, 0.42, 0.52, 0.5, 0.42], [0.5, 1.03, 0.42, 0.52, 0.5, 0.42], [0.64, 1.06, 0.5, 0.53, 0.5, 0.42], [0.8, 1.5, 0.764, 0.565, 0.5, 0.36], [1, 1.8, 0.764, 0.565, 0.5, 0.2]]; /* tall: the sign ends above the last words */
-  var RA = 2560 / 1355; /* the room photo's aspect */
+  var WIN = { stack: [0.13, 0.235], lot: [0.235, 0.39], door: [0.39, 0.54], room: [0.54, 0.69], counter: [0.69, 0.87] };
+  /* scenes: [fade in from, to (full frame over the one before), creep while on screen, push while the next fades in].
+     The rooms move little (at most about 1.14x, toward their counters); the lot a little more */
+  var SC = { lot: [0.19, 0.27, 0.1, 0.2], door: [0.35, 0.42, 0.06, 0.08], room: [0.5, 0.57, 0.06, 0.08], counter: [0.65, 0.72, 0.08, 0] };
+  var END = 0.87; /* the last line */
 
   function measure() {
-    Wd = stage.clientWidth || W.innerWidth; H = stage.clientHeight || W.innerHeight; tall = TALLQ.matches;
+    H = stage.clientHeight || W.innerHeight; tall = TALLQ.matches;
     /* tall screens start on the whole photo across the top: push in far enough to fill the screen */
     SE = tall ? Math.max(1.6, H / Math.max(1, plate.offsetHeight) * 1.05) : 1.6;
-    /* the room photo covers the frame; the camera box is laid exactly on it so the lamp glows stay on the lamps */
-    var k = Math.max(Wd / RA, H), dw = RA * k, dh = k;
-    G = { ox: (Wd - dw) / 2, oy: (H - dh) / 2, dw: dw, dh: dh };
-    cam.style.left = G.ox.toFixed(1) + 'px'; cam.style.top = G.oy.toFixed(1) + 'px'; cam.style.width = dw.toFixed(1) + 'px'; cam.style.height = dh.toFixed(1) + 'px';
+  }
+  /* tall screens: the counter is a band across the top and the last line sits under it. In the band the screens on the
+     counters start about half way down and the front case runs almost to its foot (95%); where the last line reaches
+     into them, the band slides up by the difference as the line comes in, never so far that the screens leave the top.
+     The line moves when the bar under it comes or goes (site.js), so this is read every frame while the line is in,
+     at the start of the frame, before anything is written, so it costs no extra layout. */
+  function lift() {
+    var last = scenes[scenes.length - 1]; LIFT = 0;
+    if (!last || !last.frame || !end) return;
+    var top = end.offsetTop, op = end.offsetParent, fh = last.frame.offsetHeight;
+    while (op && op !== stage) { top += op.offsetTop; op = op.offsetParent; }
+    if (op === stage) LIFT = Math.max(0, Math.round(Math.min(fh * 0.5 - 16, fh * 0.95 + 12 - top)));
   }
   function progress() { var r = track.getBoundingClientRect(), span = r.height - H; return span > 0 ? clamp01(-r.top / span) : 0; }
   function capO(w, p) { return ss(w[0], w[0] + 0.03, p) * (1 - ss(w[1] - 0.03, w[1], p)); }
-  function camAt(p) {
-    var K = tall ? CAM_T : CAM_W, i = 0;
-    if (p <= K[0][0]) i = 0; else { while (i < K.length - 2 && p > K[i + 1][0]) i++; }
-    var a = K[i], b = K[Math.min(i + 1, K.length - 1)], t = b[0] > a[0] ? sm((p - a[0]) / (b[0] - a[0])) : 0;
-    var s = mix(a[1], b[1], t), fx = mix(a[2], b[2], t), fy = mix(a[3], b[3], t), cx = mix(a[4], b[4], t), cy = mix(a[5], b[5], t);
-    var tx = cx * Wd - G.ox - s * fx * G.dw, ty = cy * H - G.oy - s * fy * G.dh;
-    tx = Math.min(-G.ox, Math.max(Wd - G.ox - s * G.dw, tx)); ty = Math.min(-G.oy, Math.max(H - G.oy - s * G.dh, ty));
-    return 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
-  }
   function show(el, on) { if (el.classList.contains('is-on') !== on) el.classList.toggle('is-on', on); }
 
   var cx = 0, cy = 0, tx = 0, ty = 0; /* the pointer lean, eased */
   function render() {
-    var p = P;
+    var p = P, eo = ss(END, END + 0.04, p);
+    if (tall && eo > 0) lift(); else LIFT = 0;
     ap.style.setProperty('--ap-p', p.toFixed(4));
     ap.classList.toggle('is-pinned', p > 0 && p < 1);
     /* the copy lifts away */
@@ -103,19 +106,27 @@
     /* once it has faded it also leaves the screen: site.js shows the sticky bar as soon as the gold button is off screen */
     copy.style.transform = co < 0.01 ? 'translate3d(0,' + (-1.6 * H).toFixed(0) + 'px,0)' : co < 1 ? 'translate3d(0,' + (-70 * ss(0.07, 0.22, p)).toFixed(1) + 'px,0)' : '';
     copy.style.visibility = co < 0.01 ? 'hidden' : '';
-    /* the camera pushes in on the sign and the stack, and from 0.30 carries on through the front a little faster */
-    var s = (1 + (SE - 1) * sm((p - 0.1) / 0.38)) * (1 + 0.28 * sm((p - 0.3) / 0.2)), lean = 1 - ss(0.02, 0.2, p);
+    /* the camera pushes in on the sign and the stack, and speeds up while the lot fades in over the front (0.17..0.29) */
+    var s = (1 + (SE - 1) * sm((p - 0.1) / 0.38)) * (1 + 0.2 * sm((p - 0.17) / 0.12)), lean = 1 - ss(0.02, 0.2, p);
     plate.style.transform = 'translate3d(' + (cx * lean).toFixed(2) + 'px,' + (cy * lean).toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
-    if (dusk) dusk.style.opacity = (0.3 * ss(0.3, 0.47, p)).toFixed(3);
-    ext.style.visibility = p > 0.52 ? 'hidden' : '';
-    /* inside: the room fades in over the moving front, full frame: one smooth zoom and crossfade */
-    var on = p > 0.285; show(door, on);
-    if (on) {
-      door.style.opacity = sm((p - 0.3) / 0.17).toFixed(3);
-      fill.style.opacity = (0.2 * ss(0.86, 1, p)).toFixed(3);
-      cam.style.transform = camAt(p);
-    }
-    if (fade) fade.style.opacity = ((tall ? 0.72 : 0.6) * ss(0.9, 1, p)).toFixed(3);
+    ext.style.visibility = p > SC.lot[1] + 0.005 ? 'hidden' : '';
+    /* Pause belongs to the front (it stops the sky and the birds): it leaves just before the lot comes in (0.16..0.19) */
+    if (tools) { var tl = 1 - ss(0.16, 0.19, p); tools.style.opacity = tl.toFixed(3); tools.style.visibility = tl < 0.01 ? 'hidden' : ''; }
+    /* the scenes: each fades in full frame over the one before while the camera keeps moving forward; it creeps toward
+       its counters (--sc-org) while it is on screen and pushes a little faster while the next one fades in over it.
+       Once the next is opaque it is hidden. */
+    scenes.forEach(function (sc, i) {
+      var w = SC[sc.k], nx = scenes[i + 1] ? SC[scenes[i + 1].k] : null; if (!w) return;
+      var o = sm((p - w[0]) / (w[1] - w[0])), on = o > 0.001 && (!nx || p < nx[1] + 0.005);
+      show(sc.el, on); if (!on) return;
+      sc.el.style.opacity = o.toFixed(3);
+      var z = (1 + w[2] * sm((p - w[0]) / ((nx ? nx[1] : 1) - w[0]))) * (nx ? 1 + w[3] * sm((p - nx[0]) / (nx[1] - nx[0])) : 1);
+      if (sc.cam) sc.cam.style.transform = 'scale(' + z.toFixed(4) + ')';
+      if (!nx && sc.frame) sc.frame.style.transform = LIFT && eo > 0 ? 'translate3d(0,' + (-LIFT * eo).toFixed(1) + 'px,0)' : '';
+    });
+    /* the last line sits over the counter: on wide screens a light navy wash helps it read and keeps the counters in
+       view; on tall ones the counter is a band at the top and the words sit on the navy under it */
+    if (fade) fade.style.opacity = ((tall ? 0 : 0.22) * ss(END + 0.02, 1, p)).toFixed(3);
     /* captions, the last line, the rail, skip */
     ap.style.setProperty('--ap-scrim', ss(0.1, 0.16, p).toFixed(3));
     var now = -1;
@@ -128,18 +139,18 @@
       if (p >= w[0]) now = i;
       if (ticks[i]) ticks[i].classList.toggle('is-on', p >= w[0]);
     });
-    ticks.forEach(function (t, i) { t.classList.toggle('is-now', i === now && p < 0.86); });
-    var eo = ss(0.86, 0.9, p); show(end, eo > 0.01);
+    ticks.forEach(function (t, i) { t.classList.toggle('is-now', i === now && p < END); });
+    show(end, eo > 0.01);
     end.style.opacity = eo.toFixed(3);
     end.style.transform = eo < 1 ? 'translate3d(0,' + ((1 - eo) * 26).toFixed(1) + 'px,0)' : '';
-    if (skip) skip.classList.toggle('is-off', p > 0.86);
+    if (skip) skip.classList.toggle('is-off', p > END);
   }
   var queued = 0;
   function tick() { queued = 0; if (!LIVE) return; P = progress(); render(); sky(); }
   function queue() { if (!queued) queued = requestAnimationFrame(tick); }
   function teardown() {
     LIVE = false; ap.classList.remove('is-live', 'is-pinned');
-    [copy, plate, dusk, ext, door, fill, cam, fade, end].concat(beats).forEach(function (el) { if (el) el.removeAttribute('style'); });
+    [copy, plate, dusk, ext, tools, fade, end].concat(beats, scenes.map(function (x) { return x.el; }), scenes.map(function (x) { return x.cam; }), scenes.map(function (x) { return x.frame; })).forEach(function (el) { if (el) el.removeAttribute('style'); });
     ap.style.removeProperty('--ap-p'); ap.style.removeProperty('--ap-scrim');
   }
   if (LIVE) {
@@ -147,6 +158,8 @@
     W.addEventListener('scroll', queue, { passive: true });
     var mr; W.addEventListener('resize', function () { clearTimeout(mr); mr = setTimeout(function () { if (!LIVE) return; measure(); queue(); }, 80); });
     if (TALLQ.addEventListener) TALLQ.addEventListener('change', function () { if (LIVE) { measure(); queue(); } });
+    /* the last line changes height when the display face swaps in after first paint: draw again (lift reads it) */
+    if (end && W.ResizeObserver) new ResizeObserver(function () { if (LIVE) queue(); }).observe(end);
   }
 
   /* ============================================================ the sky, the birds, the plane (V6, kept) */
@@ -306,7 +319,7 @@
     var w = W.innerWidth, big = w >= 1280 || w * Math.min(2, W.devicePixelRatio || 1) >= 1700;
     return skyBox.getAttribute(big ? 'data-v-wide' : 'data-v-mid');
   }
-  function shown() { if (vidOn) return; vidOn = true; ap.classList.add('ap-vid'); if (chip) chip.hidden = false; }
+  function shown() { if (vidOn) return; vidOn = true; ap.classList.add('ap-vid'); }
   function loadVideo() {
     if (LITE || (SLOW && !FINE) || !skyBox || !masked || !map || !W.HTMLVideoElement) return; /* the sky loop: desktop, or a good connection */
     if (vid && vidCrop === map.crop) { if (running()) playVid(); return; }
@@ -327,7 +340,7 @@
     if (!vid) return;
     try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) { /* gone */ }
     if (vid.parentNode) vid.parentNode.removeChild(vid);
-    vid = null; vidOn = false; vidCrop = null; ap.classList.remove('ap-vid'); if (chip) chip.hidden = true;
+    vid = null; vidOn = false; vidCrop = null; ap.classList.remove('ap-vid');
   }
 
   /* one loop for the birds and the plane; the video follows the same rules */

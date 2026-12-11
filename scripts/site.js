@@ -324,13 +324,11 @@
 })();
 
 ;
-/* home-middle.js (V2 Golden Hour, owner HOME-B): the "Seven years" rail and the "What's inside" hotspots.
+/* home-middle.js (V2 Golden Hour, owner HOME-B): the "Seven years" rail.
    Seven years ([data-sy]): on screens 900 px and wider, with motion allowed, the rail pins (CSS, .is-live) for as much
    scroll as it is wider than the screen and slides sideways with the scroll; the year whose dot is nearest the reading
    line is lit and a bar shows how far along you are. Narrow screens and reduced motion keep the plain list or grid.
-   What's inside ([data-wi]): hover, focus or tap a light to show its label (CSS shows it on hover and focus even
-   without this file); a tap pins it, Escape or a tap elsewhere lets it go, and a label near the screen edge is moved in.
-   Hovering a fact in the list lights its spot. */
+   The "What's inside" room section was removed from the home page (owner, 2026-12-11). */
 (function () {
   'use strict';
   var d = document, W = window;
@@ -384,50 +382,6 @@
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(measure);
     W.addEventListener('load', measure);
     measure();
-  });
-
-  // ---------------------------------------------------------------- What's inside
-  each('[data-wi]', function (root) {
-    var spots = Array.prototype.slice.call(root.querySelectorAll('[data-wi-spot]'));
-    var facts = Array.prototype.slice.call(root.querySelectorAll('[data-wi-fact]'));
-    if (!spots.length) return;
-    var pinned = -1;
-    function fit(spot) {
-      var tip = spot.querySelector('.wi__tip');
-      if (!tip) return;
-      tip.style.removeProperty('--wi-dx');
-      var r = tip.getBoundingClientRect(), vw = d.documentElement.clientWidth || W.innerWidth, m = 12, dx = 0;
-      if (r.left < m) dx = m - r.left; else if (r.right > vw - m) dx = vw - m - r.right;
-      if (dx) tip.style.setProperty('--wi-dx', Math.round(dx) + 'px');
-    }
-    function light(i) {
-      spots.forEach(function (s, k) {
-        var on = k === i;
-        s.classList.toggle('is-on', on);
-        var b = s.querySelector('.wi__dot');
-        if (b) b.setAttribute('aria-expanded', on && pinned === k ? 'true' : 'false');
-        if (on) fit(s);
-      });
-      facts.forEach(function (f) { f.classList.toggle('is-on', +f.getAttribute('data-wi-fact') === i); });
-    }
-    spots.forEach(function (s, k) {
-      var b = s.querySelector('.wi__dot');
-      if (!b) return;
-      s.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(k); fit(s); });
-      s.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(-1); });
-      b.addEventListener('focus', function () { fit(s); facts.forEach(function (f) { f.classList.toggle('is-on', +f.getAttribute('data-wi-fact') === k); }); });
-      b.addEventListener('blur', function () { if (pinned < 0) light(-1); });
-      b.addEventListener('click', function () { pinned = pinned === k ? -1 : k; light(pinned); });
-      b.addEventListener('keydown', function (e) { if (e.key === 'Escape') { pinned = -1; light(-1); } });
-    });
-    facts.forEach(function (f) {
-      var i = +f.getAttribute('data-wi-fact');
-      f.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(i); });
-      f.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(-1); });
-    });
-    d.addEventListener('pointerdown', function (e) { if (pinned >= 0 && !root.contains(e.target)) { pinned = -1; light(-1); } });
-    W.addEventListener('resize', function () { spots.forEach(function (s) { if (s.classList.contains('is-on')) fit(s); }); });
-    root.classList.add('is-live');
   });
 })();
 
@@ -811,42 +765,6 @@
       if (err) err.hidden = true;
       W.location.href = 'mailto:' + f.getAttribute('data-mailto') + '?subject=' + encodeURIComponent('Message from ' + nv) + '&body=' + encodeURIComponent(tv + '\n\n' + nv + ' <' + mv + '>');
     });
-  });
-})();
-
-;
-/* pickup-steps.js (V2 Golden Hour, owner HOME-B): the home "Order ahead" scene ([data-pk]).
-   The step plate crossing the middle band of the screen is lit, and the counter photo ([data-pk-cam]) gets that step's
-   number: CSS moves the pool of lamp light (and, with motion allowed, the camera) to what the step is about, and the
-   chip on the photo names it. A mouse over a plate lights it too. Without this file every plate looks the same and the
-   whole photo shows. */
-(function () {
-  'use strict';
-  var d = document, W = window;
-  if (!('IntersectionObserver' in W)) return;
-  Array.prototype.forEach.call(d.querySelectorAll('[data-pk]'), function (root) {
-    var cam = root.querySelector('[data-pk-cam]');
-    var steps = Array.prototype.slice.call(root.querySelectorAll('[data-pk-step]'));
-    var chipN = root.querySelector('[data-pk-chip-n]'), chipT = root.querySelector('[data-pk-chip-t]');
-    if (!cam || !steps.length) return;
-    var cur = -1;
-    function set(i) {
-      if (i < 0 || i === cur) return;
-      cur = i;
-      steps.forEach(function (s, k) { s.classList.toggle('is-on', k === i); });
-      cam.setAttribute('data-step', String(i));
-      if (chipN) chipN.textContent = ('0' + (i + 1)).slice(-2);
-      if (chipT) { var h = steps[i].querySelector('.pk-step__h'); if (h) chipT.textContent = h.textContent; }
-    }
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) set(steps.indexOf(e.target)); });
-    }, { rootMargin: '-44% 0px -44% 0px' });
-    steps.forEach(function (s, k) {
-      io.observe(s);
-      s.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') set(k); });
-    });
-    root.classList.add('is-live');
-    set(0);
   });
 })();
 
