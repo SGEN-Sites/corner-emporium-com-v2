@@ -944,7 +944,6 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
 .ap-beat__p{margin-top:12px;max-width:42ch;font-size:16.5px;line-height:1.6;color:var(--soft);text-wrap:pretty}
 
 .ap__door{position:relative;width:min(1360px,100% - 2*var(--gut));margin:clamp(40px,5vw,72px) auto 0}
-.ap__bloom{display:none}
 .ap-room{position:relative;margin:0;aspect-ratio:1889/1000;overflow:hidden;border-radius:var(--r-lg,14px);background:var(--deep);box-shadow:0 0 0 1px var(--gline,rgba(240,211,83,.38)),0 40px 80px -40px rgba(0,0,0,.75)}
 .ap-room__cam{position:absolute;inset:0}
 .ap-room__pic,.ap-room__pic img{display:block;width:100%;height:100%}
@@ -1015,10 +1014,8 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
 /* the doorway: the room is cut to a door-sized rectangle of warm light that opens to the whole frame */
 .ap.is-live .ap__door{position:absolute;inset:0;z-index:3;width:auto;margin:0;visibility:hidden}
 .ap.is-live .ap__door.is-on{visibility:visible}
-.ap.is-live .ap__bloom{display:block;position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;mix-blend-mode:screen;background:radial-gradient(closest-side,rgba(255,206,140,.75),rgba(242,165,74,.32) 40%,rgba(242,165,74,0) 72%)}
 .ap.is-live .ap-room{position:absolute;inset:0;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .ap.is-live .ap-room__cam{transform-origin:0 0}
-.ap.is-live .ap-room__fill{opacity:1}
 /* the lamps breathe a little while the room is on screen */
 @media (prefers-reduced-motion:no-preference){.ap.is-live .ap__door.is-on .ap-room__lamp{animation:ap-lamp 4.8s var(--ease-io,ease-in-out) infinite alternate}.ap.is-live .ap-room__lamp:nth-child(2n){animation-delay:-1.7s}.ap.is-live .ap-room__lamp:nth-child(3n){animation-delay:-3.1s}}
 @keyframes ap-lamp{from{opacity:.72}to{opacity:1}}
