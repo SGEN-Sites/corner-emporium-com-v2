@@ -329,17 +329,17 @@ main{display:block}main:focus{outline:none}
 .nav__item.is-open>.mega{opacity:1;visibility:visible;translate:0 0}
 .mega__in{padding:12px}.mega__in--list ul{display:grid;gap:2px}
 .mega a{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:10px 14px;border-radius:var(--r-xs);color:var(--soft);text-decoration:none;font-size:15.5px;transition:color .25s,background-color .25s}
-.mega a .ic{width:17px;height:17px;opacity:0;translate:-4px 0;transition:opacity .25s,translate .35s var(--ease)}
-.mega a:focus-visible{color:var(--paper);background:rgba(245,247,252,.06)}.mega a:focus-visible .ic{opacity:1;translate:0 0;color:var(--gold)}
+.mega a>.ic{width:17px;height:17px;opacity:0;translate:-4px 0;transition:opacity .25s,translate .35s var(--ease)}
+.mega a:focus-visible{color:var(--paper);background:rgba(245,247,252,.06)}.mega a:focus-visible>.ic{opacity:1;translate:0 0;color:var(--gold)}
 .mega li,.mega__side>a{transition:opacity .35s,translate .45s var(--ease)}
 .nav__item:not(:hover):not(.is-open) .mega :is(li,.mega__side>a){opacity:0;translate:0 6px}
 .mega li:nth-child(2),.mega__side>a:nth-child(2){transition-delay:30ms}.mega li:nth-child(3),.mega__side>a:nth-child(3){transition-delay:60ms}.mega li:nth-child(4){transition-delay:90ms}.mega li:nth-child(5){transition-delay:120ms}.mega li:nth-child(n+6){transition-delay:150ms}
 .mega--shop{width:min(860px,92vw)}.mega--shop .mega__in{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;padding:18px}
 .mega__grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:10px}
 .mega__grid a{justify-content:flex-start;padding:6px 10px 6px 6px}
-.mega__grid a .ic{margin-left:auto}
-.mega__thumb{position:relative;flex:none;width:52px;height:52px;overflow:hidden;border-radius:var(--r-xs);background:radial-gradient(closest-side at 50% 60%,rgba(92,122,255,.35),transparent),var(--deep);box-shadow:inset 0 0 0 1px var(--gline)}
-.mega__thumb img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s,scale .6s var(--ease)}.mega__thumb img.is-in{opacity:1}
+.mega__grid a>.ic{margin-left:auto}
+/* round 4: each category carries its line icon (an .ibadge) in place of the photo thumbnail */
+.mega__grid .ibadge{transition:background-color .3s,color .3s}
 .mega__side{display:grid;gap:8px;align-content:start}
 .mega__all{display:grid!important;gap:3px;padding:16px 18px!important;border:1px solid var(--line);border-radius:var(--r-sm)!important;background:rgba(245,247,252,.03)}
 .mega__all b{font:400 21px/1.15 var(--fd);color:var(--paper)}.mega__all span{font-size:14px;color:var(--mute)}
@@ -502,8 +502,8 @@ html.gate-open .bar,html.drawer-open .bar,.cart-open .bar,.sheet-up .bar,.bar.is
   .nav__item:hover{background:rgba(245,247,252,.07)}.nav__item:hover>.nav__link{color:var(--paper)}
   .nav__item:hover .nav__more{color:var(--gold)}.nav__item:hover .nav__more .ic{transform:rotate(180deg)}
   .nav__item:hover>.mega{opacity:1;visibility:visible;translate:0 0}
-  .mega a:hover{color:var(--paper);background:rgba(245,247,252,.06)}.mega a:hover .ic{opacity:1;translate:0 0;color:var(--gold)}
-  .mega__grid a:hover .mega__thumb img{scale:1.08}
+  .mega a:hover{color:var(--paper);background:rgba(245,247,252,.06)}.mega a:hover>.ic{opacity:1;translate:0 0;color:var(--gold)}
+  .mega__grid a:hover .ibadge{color:var(--navy);background:var(--gold)}
   .mega__all:hover{border-color:var(--gline);background:rgba(240,211,83,.05)}
   a.status:hover{border-color:rgba(240,211,83,.6);background:rgba(240,211,83,.07)}
   .hdr__burger:hover{border-color:var(--gold);color:var(--gold)}
@@ -1445,9 +1445,10 @@ html.fx-rest .gate__emblem{animation-play-state:running,paused!important}
 
 /* our-story.css: /our-story/, V2 "Golden Hour" (owner: STORY, docs/v2-direction.md). Markup: pages/our-story.mjs.
    Behaviour: scripts/components/our-story.js.
-   The opening is soot with brick light; the years run along a lamp-lit wall, each year's ink drawing straight on the wall
-   (round 4: the home page's Seven years drawings, no cards, the words overlapping the drawing a little; navy ink shown
-   inverted as pale gold on this dark wall), Today in a gold-edged frame; the close is cream with a navy sign plate.
+   The opening is soot with brick light; the years run along a paper wall hung with pendant lamps, each year's navy ink
+   drawing straight on the paper (round 4, owner: "navy on paper like home": the home page's Seven years drawings and
+   ground, no cards, the words overlapping the drawing a little), Today in a gold-edged frame; the close is cream with
+   a navy sign plate.
    Base rules are the stacked story (no JavaScript, reduced motion, phones, short screens). .os-run.is-live (set by the
    script on wide screens) turns the years into a sideways run inside a sticky screen. Only transform and opacity move.
    Brand marks are used as supplied: moved, scaled or faded, never redrawn. New tokens carry fallbacks. */
@@ -1478,7 +1479,8 @@ html.fx-rest .gate__emblem{animation-play-state:running,paused!important}
 .os-open__cap{margin-top:18px;font:600 13px/1.4 var(--fb);letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
 
 /* ================================================================ the years, stacked */
-.os-run{position:relative;background:var(--night)}
+.os-run{position:relative;background:radial-gradient(56% 46% at 86% 0%,rgba(240,211,83,.18),transparent 70%),radial-gradient(46% 40% at 0% 100%,rgba(46,63,150,.09),transparent 70%),var(--paper);color:var(--ink)}
+.os-run>.seam{position:absolute;top:0;left:0;right:0;z-index:4}
 .os-run__pin{position:relative;isolation:isolate}
 .os-run__wall,.os-run__glow,.os-rail{display:none}
 .os-run__track{display:grid}
@@ -1486,30 +1488,30 @@ html.fx-rest .gate__emblem{animation-play-state:running,paused!important}
 .os-pn+.os-pn{padding-top:clamp(24px,4vw,56px)}
 .os-pn__card{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,3.6vw,64px);align-items:center;max-width:1120px;margin-inline:auto}
 /* the year painted on the wall behind its card: an outlined numeral, lit like brick under a lamp */
-.os-pn__num{position:absolute;z-index:-1;top:clamp(12px,3vw,40px);left:max(var(--gut),(100% - 1240px) / 2);font:400 clamp(120px,20vw,340px)/.8 var(--fd);letter-spacing:.01em;white-space:nowrap;color:rgba(240,211,83,.06);-webkit-text-stroke:2px rgba(240,211,83,.5);text-shadow:0 0 40px rgba(240,211,83,.18);pointer-events:none;user-select:none}
-.os-when{margin:0;font:700 13px/1.35 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
-.os-h{margin-top:14px;font:400 clamp(34px,4.4vw,70px)/.98 var(--fd);letter-spacing:.01em;text-wrap:balance;color:var(--txt)}
-.os-p{margin-top:18px;max-width:34rem;font:400 clamp(17px,1.3vw,20px)/1.6 var(--fb);color:var(--soft)}
+.os-pn__num{position:absolute;z-index:-1;top:clamp(12px,3vw,40px);left:max(var(--gut),(100% - 1240px) / 2);font:400 clamp(120px,20vw,340px)/.8 var(--fd);letter-spacing:.01em;white-space:nowrap;color:rgba(22,31,90,.035);-webkit-text-stroke:2px rgba(22,31,90,.16);text-shadow:none;pointer-events:none;user-select:none}
+.os-when{margin:0;font:700 13px/1.35 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:var(--navy)}
+.os-h{margin-top:14px;font:400 clamp(34px,4.4vw,70px)/.98 var(--fd);letter-spacing:.01em;text-wrap:balance;color:var(--navy)}
+.os-p{margin-top:18px;max-width:34rem;font:400 clamp(17px,1.3vw,20px)/1.6 var(--fb);color:var(--inks)}
 
-/* ink: the year's drawing straight on the wall, no card, the words on the right overlapping it a little (--os-ov). The
-   files are the home page's navy ink on a transparent ground; inverted, the navy reads as a pale gold (#E9E0A5) under
-   the lamps. Where the words overlap, the drawing fades to 22% (then back to full over the next --os-ov), so the
-   lines under the text stay dark enough for body-text contrast even without the text's dark halo. */
+/* ink: the year's navy drawing straight on the paper, no card, the words on the right overlapping it a little
+   (--os-ov), as on the home page. Where the words overlap, the drawing fades to 15% (then back to full over the next
+   --os-ov): navy at 15% keeps body text (--inks) above 5:1 even without the text's paper halo. */
 .os-pn--ink{--os-ov:clamp(28px,4vw,72px)}
 .os-pn--ink .os-pn__card{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0}
 .os-plate{position:relative;display:grid;place-items:center;margin:0}
-.os-pn--ink .os-plate{place-items:center end;-webkit-mask-image:linear-gradient(270deg,rgba(0,0,0,.22) var(--os-ov),#000 calc(var(--os-ov) * 2));mask-image:linear-gradient(270deg,rgba(0,0,0,.22) var(--os-ov),#000 calc(var(--os-ov) * 2))}
+.os-pn--ink .os-plate{place-items:center end;-webkit-mask-image:linear-gradient(270deg,rgba(0,0,0,.15) var(--os-ov),#000 calc(var(--os-ov) * 2));mask-image:linear-gradient(270deg,rgba(0,0,0,.15) var(--os-ov),#000 calc(var(--os-ov) * 2))}
 .os-plate__pic,.os-plate__pic img{display:block}
-.os-plate__pic img{width:auto;max-width:100%;height:auto;max-height:min(50vh,440px);filter:invert(1) drop-shadow(0 0 18px rgba(240,211,83,.14))}
+.os-plate__pic img{width:auto;max-width:100%;height:auto;max-height:min(50vh,440px)}
 .os-pn--ink .os-pn__copy{position:relative;z-index:1;margin-left:calc(-1 * var(--os-ov))}
-.os-pn--ink .os-h,.os-pn--ink .os-p{text-shadow:0 0 .08em var(--night),0 0 .35em rgba(10,14,48,.9)}
-/* the year painted on the wall stays over the drawing, never behind the words (no card covers it any more: at full size
-   the 2026 numeral put the gold label on its own gold outline, 2.73:1). Phones and the run size it themselves. */
+.os-pn--ink .os-h,.os-pn--ink .os-p{text-shadow:0 0 .08em var(--paper),0 0 .3em rgba(243,245,250,.92)}
+/* the year painted on the wall stays over the drawing, never behind the words (with no card to cover it, a full-size
+   numeral ran under the label). Phones and the run size it themselves. */
 @media (min-width:43.75em){.os-pn--ink .os-pn__num{font-size:clamp(96px,12vw,200px)}}
 
 /* photos: the client's own pictures in a gold-edged frame on the wall */
 .os-pn--photo .os-pn__card{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:end}
 .os-shot{position:relative;overflow:hidden;margin:0;border-radius:var(--r,10px);background:var(--deep);box-shadow:0 0 0 1px var(--gline,rgba(240,211,83,.38)),0 44px 84px -40px rgba(0,0,0,.9)}
+.os-run .os-shot{box-shadow:0 0 0 1px var(--gline,rgba(240,211,83,.38)),0 40px 80px -36px rgba(22,31,90,.45)}
 .os-shot picture,.os-shot img{display:block;width:100%;height:auto}
 .os-pn--photo .os-pn__copy{padding-bottom:clamp(0px,1vw,12px)}
 .os-pn--photo .os-pn__num{top:auto;bottom:clamp(-8px,-1vw,0px);left:auto;right:max(var(--gut),(100% - 1240px) / 2)}
@@ -1563,11 +1565,11 @@ html.fx-rest .gate__emblem{animation-play-state:running,paused!important}
 
 /* ================================================================ the run: the years sideways along the wall (wide screens) */
 @media (min-width:43.75em){
-  .os-run.is-live .os-run__pin{position:sticky;top:0;height:100vh;overflow:hidden;overflow:clip;background:radial-gradient(90% 60% at 50% 112%,rgba(34,48,122,.42),rgba(34,48,122,0) 70%),linear-gradient(180deg,#0A0F33 0%,var(--night) 34%,#111747 100%)}
+  .os-run.is-live .os-run__pin{position:sticky;top:0;height:100vh;overflow:hidden;overflow:clip;background:radial-gradient(56% 46% at 86% 0%,rgba(240,211,83,.16),transparent 70%),radial-gradient(46% 40% at 0% 100%,rgba(46,63,150,.09),transparent 70%),var(--paper)}
   /* the wall: lamps and their pools, moving slower than the panels (depth); the track: the panels */
   .os-run.is-live .os-run__wall{display:block;position:absolute;z-index:0;top:0;bottom:0;left:0;width:200vw;pointer-events:none;will-change:transform;background:radial-gradient(40% 50% at 50% 100%,rgba(201,154,94,.08),rgba(201,154,94,0) 80%)}
   .os-lamp{position:absolute;top:0;left:var(--x);width:clamp(56px,5vw,84px);padding-top:var(--cord);translate:-50% 0}
-  .os-lamp::before{content:"";position:absolute;left:50%;top:0;height:calc(var(--cord) + 2px);width:1px;background:linear-gradient(180deg,rgba(245,247,252,.05),rgba(245,247,252,.22))}
+  .os-lamp::before{content:"";position:absolute;left:50%;top:0;height:calc(var(--cord) + 2px);width:1px;background:linear-gradient(180deg,rgba(22,31,90,.06),rgba(22,31,90,.32))}
   .os-lamp__svg{display:block;width:100%;height:auto;filter:drop-shadow(0 0 14px rgba(246,224,138,.45))}
   .os-lamp__cone{position:absolute;left:50%;top:calc(var(--cord) + 26px);width:96vh;height:86vh;translate:-50% 0;pointer-events:none;background:conic-gradient(from 152deg at 50% 0%,rgba(240,211,83,0) 0deg,rgba(240,211,83,.15) 16deg,rgba(240,211,83,.15) 40deg,rgba(240,211,83,0) 56deg);-webkit-mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.45) 55%,transparent);mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.45) 55%,transparent)}
   /* the pointer's own warm light */
@@ -1579,21 +1581,22 @@ html.fx-rest .gate__emblem{animation-play-state:running,paused!important}
   .os-run.is-live .os-pn+.os-pn{padding-top:0}
   .os-run.is-live .os-pn--ink{width:min(76vw,1040px)}
   .os-run.is-live .os-pn--photo{width:min(84vw,1200px)}
-  .os-run.is-live .os-pn{transition:filter .7s var(--ease)}
-  .os-run.is-live .os-pn:not(.is-on){filter:brightness(.72) saturate(.85)}
+  /* the years not in focus: only the picture fades, so their words keep full contrast */
+  .os-run.is-live .os-plate,.os-run.is-live .os-shot{transition:opacity .7s var(--ease)}
+  .os-run.is-live .os-pn:not(.is-on) .os-plate,.os-run.is-live .os-pn:not(.is-on) .os-shot{opacity:.45}
   .os-run.is-live .os-pn__num{top:auto;bottom:calc(100% - .45em);left:-.06em;right:auto;font-size:clamp(110px,12vw,200px);will-change:transform}
   .os-run.is-live .os-pn--photo .os-pn__num{left:auto;right:-.04em}
   .os-run.is-live .os-plate__pic img{max-height:min(46vh,420px)}
 
   /* the rail: where we are in the years (kept left of the quick-actions dock) */
-  .os-run.is-live .os-rail{display:flex;align-items:center;gap:20px;position:absolute;z-index:3;left:var(--os-x);bottom:30px;width:min(660px,calc(100vw - 2 * var(--os-x) - 400px));min-width:240px;height:44px;color:var(--txt)}
-  .os-rail__now{flex:none;min-width:4.2em;font:400 clamp(22px,2vw,28px)/1 var(--fd);letter-spacing:.01em;color:var(--gold);text-shadow:0 0 18px rgba(240,211,83,.35)}
-  .os-rail__line{position:relative;flex:1;height:1.5px;background:rgba(245,247,252,.2)}
-  .os-rail__fill{position:absolute;inset:0;background:linear-gradient(90deg,var(--gold),var(--gold2));box-shadow:0 0 10px rgba(240,211,83,.55);transform-origin:0 50%;transform:scaleX(0)}
-  .os-rail__mark{position:absolute;top:50%;left:0;width:7px;height:7px;border-radius:50%;translate:-50% -50%;background:rgba(245,247,252,.45);transition:background-color .3s,box-shadow .3s,scale .3s}
-  .os-rail__mark.is-on{background:var(--gold);box-shadow:0 0 10px rgba(240,211,83,.7)}
-  .os-rail__mark em{position:absolute;left:50%;bottom:14px;translate:-50% 0;font:600 13px/1 var(--fb);font-style:normal;letter-spacing:.12em;white-space:nowrap;color:var(--mute);transition:color .3s}
-  .os-rail__mark.is-cur em{color:var(--gold)}
+  .os-run.is-live .os-rail{display:flex;align-items:center;gap:20px;position:absolute;z-index:3;left:var(--os-x);bottom:30px;width:min(660px,calc(100vw - 2 * var(--os-x) - 400px));min-width:240px;height:44px;color:var(--ink)}
+  .os-rail__now{flex:none;min-width:4.2em;font:400 clamp(22px,2vw,28px)/1 var(--fd);letter-spacing:.01em;color:var(--navy)}
+  .os-rail__line{position:relative;flex:1;height:1.5px;background:rgba(22,31,90,.16)}
+  .os-rail__fill{position:absolute;inset:0;background:linear-gradient(90deg,var(--navy),var(--gold));transform-origin:0 50%;transform:scaleX(0)}
+  .os-rail__mark{position:absolute;top:50%;left:0;width:7px;height:7px;border-radius:50%;translate:-50% -50%;background:rgba(22,31,90,.3);transition:background-color .3s,box-shadow .3s,scale .3s}
+  .os-rail__mark.is-on{background:var(--gold);box-shadow:0 0 0 1.5px var(--navy)}
+  .os-rail__mark em{position:absolute;left:50%;bottom:14px;translate:-50% 0;font:600 13px/1 var(--fb);font-style:normal;letter-spacing:.12em;white-space:nowrap;color:var(--inks);transition:color .3s}
+  .os-rail__mark.is-cur em{color:var(--navy)}
   .os-rail__mark.is-cur{scale:1.35}
 }
 @media (min-width:43.75em) and (max-width:63.9375em){
@@ -1607,7 +1610,7 @@ html.fx-rest .gate__emblem{animation-play-state:running,paused!important}
 
 /* ================================================================ reduced motion: still, nothing hidden */
 @media (prefers-reduced-motion:reduce){
-  .os-index a,.os-pn{transition:none}
+  .os-index a,.os-pn,.os-plate,.os-shot{transition:none}
 }
 
 /* pages-shop.css: V2 "Golden Hour" shop pages (the menu, the eight category pages, Brands, Order Ahead, the Insider
@@ -1807,6 +1810,13 @@ html.no-js .sp-frame__load{display:none}
 .sp-tips__h{font:600 18.5px/1.3 var(--fb);color:var(--ink)}
 .sp-tip p{margin-top:6px;color:var(--inks)}
 .sp-guide__faq .faq{margin-top:26px}
+/* round 4 (owner: a section's left and right end flush): on wide screens the questions run the full height of the
+   tips beside them, the rows sharing the spare height, so both columns start and end together */
+@media (min-width:56.25em){
+  .sp-guide .sp-two{align-items:stretch}
+  .sp-guide__faq{display:flex;flex-direction:column}
+  .sp-guide__faq .faq{flex:1;margin-top:30px}
+}
 /* Good to know: the heading runs across, then the facts and the questions start level */
 .sp-good__in{margin-top:clamp(28px,3vw,40px)}
 .sp-good__in .sp-facts{margin-top:0}
@@ -1946,6 +1956,13 @@ html.no-js .sp-frame__load{display:none}
 .st-facade .shead .sign,.st-in .shead .sign{display:inline-flex;align-items:center;gap:12px}
 .st-facade__lead{max-width:36rem;color:var(--soft)}
 .st-facade__fig{margin-top:clamp(36px,4vw,60px)}
+/* round 4 (owner: "too massive"): on wide screens the photo and its key sit side by side, the key's three lines
+   filling the photo's height, so the building keeps its whole picture (and its pins) at about 60% of the old height */
+@media (min-width:56.25em){
+  .st-facade__fig{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(14px,1.4vw,20px);align-items:stretch}
+  .st-facade .st-keys{grid-template-columns:1fr;grid-auto-rows:1fr;margin:0}
+  .st-facade .st-key{align-items:center}
+}
 .st-facade__frame{position:relative;overflow:hidden;aspect-ratio:2688/1512;border-radius:var(--r-lg,14px);background:var(--deep);box-shadow:0 0 0 1px var(--gline,rgba(240,211,83,.38)),0 60px 100px -50px rgba(0,0,0,.9)}
 .st-facade__pic,.st-facade__pic img{display:block;width:100%;height:100%}
 .st-facade__pic img{object-fit:cover}
@@ -2182,9 +2199,12 @@ html.no-js .sp-frame__load{display:none}
 :is(.sec--night,.sec--brick,.sec--umber,.sec--navy,.sec--ink) :is(.vl-mp__key,.vl-mp__credit){color:var(--soft)}
 
 /* ---------- VISIT: arriving (brick ground, sign plates) */
-.vl-arrive__grid{display:grid;gap:clamp(36px,4.4vw,72px);align-items:center}
-.vl-arrive__media{display:grid;gap:clamp(28px,3vw,44px)}
-.vl-photo--counter .vl-photo__img{aspect-ratio:3/2}
+/* Arriving (owner, round 4: "flush and compact"): the head spans the section; below it the lot photo and the four
+   cards share one row, top and bottom flush. On wide screens the photo takes the cards' height (the picture is laid
+   over its box, so it never sets the row's height itself). */
+.vl-arrive__grid{display:grid;gap:clamp(16px,1.8vw,24px);margin-top:clamp(28px,3vw,40px)}
+.vl-arrive__media{display:grid}
+.vl-photo--counter .vl-photo__img,.vl-photo--lot .vl-photo__img{aspect-ratio:3/2}
 .vl-plates{display:grid;gap:12px}
 .vl-plate{position:relative;display:grid;align-content:start;gap:12px;min-width:0;padding:26px 24px 24px;border-radius:var(--r-sm);background:linear-gradient(180deg,rgba(22,31,90,.86),rgba(14,20,64,.94));box-shadow:inset 0 0 0 1px var(--gline,rgba(240,211,83,.38)),0 30px 50px -34px rgba(0,0,0,.85);scroll-margin-top:calc(var(--hh) + 32px)}
 .vl-plate::before{content:"";position:absolute;inset:5px;border-radius:calc(var(--r-sm) - 3px);box-shadow:inset 0 0 0 1px rgba(240,211,83,.14);pointer-events:none}
@@ -2192,7 +2212,13 @@ html.no-js .sp-frame__load{display:none}
 .vl-plate p{font-size:16px;line-height:1.6;color:var(--soft)}
 .vl-plate .status{margin-top:8px}
 @media (min-width:43.75em){.vl-plates{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:56.25em){.vl-arrive__grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (min-width:56.25em){
+  .vl-arrive__grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+  .vl-arrive__media{display:flex;flex-direction:column}
+  .vl-arrive__media .vl-photo{flex:1;display:flex;flex-direction:column}
+  .vl-photo--lot .vl-photo__img{flex:1;aspect-ratio:auto;min-height:260px}
+  .vl-photo--lot .vl-photo__img img{position:absolute;inset:0}
+}
 
 /* ---------- VISIT: nearby (cream; a dotted walking line joins the stops) */
 .vl-near__grid{display:grid;gap:clamp(36px,4.4vw,72px)}
