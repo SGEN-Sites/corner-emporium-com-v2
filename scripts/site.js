@@ -37,6 +37,15 @@
     it.addEventListener('focusout', function (e) { if (!it.contains(e.relatedTarget)) { it.classList.remove('is-open'); b.setAttribute('aria-expanded', 'false'); } });
   });
   d.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('[data-mega]')) closeMegas(); });
+  /* the Shop menu's category thumbnails load the first time that menu opens (hover, focus or the chevron), not with the page */
+  items.forEach(function (it) {
+    if (!$('img[data-src]', it)) return;
+    var go = function () {
+      it.removeEventListener('pointerenter', go); it.removeEventListener('focusin', go);
+      $$('img[data-src]', it).forEach(function (im) { im.addEventListener('load', function () { im.classList.add('is-in'); }, { once: true }); im.src = im.getAttribute('data-src'); im.removeAttribute('data-src'); });
+    };
+    it.addEventListener('pointerenter', go); it.addEventListener('focusin', go);
+  });
 
   /* ---------- modal helpers (drawer and gate): the rest of the page goes inert, Tab stays inside */
   var others = function (keep) { return $$('body > *').filter(function (el) { return el !== keep && el.tagName !== 'SCRIPT'; }); };
@@ -51,7 +60,7 @@
   if (drawer) { $('[data-drawer-close]', drawer).addEventListener('click', closeDrawer); drawer.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); trap(drawer, e); }); $$('a', drawer).forEach(function (a) { a.addEventListener('click', function () { if (a.hash && a.pathname === location.pathname) closeDrawer(); }); }); }
   W.addEventListener('resize', function () { if (W.innerWidth >= 1180 && drawer && !drawer.hidden) closeDrawer(); });
 
-  /* ---------- 21+ gate: the gold medallion on the lattice; remembered for 30 days */
+  /* ---------- 21+ gate, the splash: the tulip switches on like the sign; remembered for 30 days */
   var gate = $('[data-gate]');
   function step(name) { $$('[data-gate-step]', gate).forEach(function (s) { s.hidden = s.getAttribute('data-gate-step') !== name; }); var h = $('[data-gate-step="' + name + '"] .gate__h', gate); if (h && name !== 'ask') h.focus(); }
   function openGate() { gate.classList.add('is-open'); H.classList.add('gate-open'); setInert(gate, true); step('ask'); var y = $('[data-gate-yes]', gate); if (y) setTimeout(function () { y.focus(); }, 30); }
@@ -115,7 +124,7 @@
   var SKIP = '[data-rv-skip]', vh0 = W.innerHeight, IO = 'IntersectionObserver' in W;
   var notSkipped = function (el) { return !el.closest(SKIP); };
   // things that move on their own (or are not content) are never tagged; cards are tagged one by one, with a stagger
-  var OWN = '[data-rv],[data-cinch],[data-count],[data-calm],[data-depth],[data-tilt],[data-reel],[data-dc],[data-ps],[data-il],[data-menu],[data-map],[data-glare],[data-marquee],' + SKIP;
+  var OWN = '[data-rv],[data-cinch],[data-count],[data-calm],[data-depth],[data-tilt],[data-reel],[data-menu],[data-map],[data-glare],[data-marquee],' + SKIP;
   var NOPE = 'script,style,template,noscript,[hidden],[aria-hidden="true"],.sr-only,.skyline,.lattice,.lamp,.eband';
   var CARDS = '.lcards>li,.acards>li,.ncards>li,.fsteps>li,.tips>li,.basics>li,.tl-mini>li,.tiles>li,.faq-group,.faq>.faq__item,.near__list>li';
   function walk(el, out, depth) {
@@ -140,7 +149,7 @@
   shown.forEach(function (el) { el.classList.add('is-in', 'rv-now'); });
   waiting.forEach(function (el) { split(el, 'cinch'); el.classList.add('is-wait'); });
   function count(el) {
-    var to = parseFloat(el.getAttribute('data-count')), dec = +(el.getAttribute('data-dec') || 0), suf = el.getAttribute('data-suffix') || '', t0 = null, dur = 1100;
+    var to = parseFloat(el.getAttribute('data-count')), dec = +(el.getAttribute('data-dec') || 0), suf = el.getAttribute('data-suffix') || '', t0 = null, dur = 400; /* owner rule: reveals finish within 400ms; the numbers are facts */
     function f(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = (to * e).toFixed(dec) + suf; if (p < 1) requestAnimationFrame(f); else el.textContent = to.toFixed(dec) + suf; }
     requestAnimationFrame(f);
   }
@@ -178,15 +187,21 @@
 })();
 
 ;
-/* 00-v6.js: V6 foundation behaviour (lead-owned). Runs right after site.js in the bundle.
+/* 00-fx.js: V2 "Golden Hour" effects kit (CHROME). Runs right after site.js in the bundle. docs/v2-direction.md.
    - header: hides on the way down, returns on the way up (never while its menu, focus or the drawer is in use)
-   - buttons: a soft light follows the pointer; gold and [data-magnetic] buttons lean toward it (6 px at most)
-   - [data-glow] sections: a faint warm light follows the pointer
+   - buttons: a soft light follows the pointer; gold buttons and any [data-magnetic] element lean toward it (6 px at most)
+   - [data-lamp]: the pendant-lamp spotlight, a warm pool that follows the pointer with easing and fades out when it
+     leaves; on touch, and under reduced motion, it rests at 50% 30% (CSS default)
+   - [data-par="-0.12"]: scroll parallax, translateY = distance from the viewport centre x factor (-0.25 to 0.25),
+     only while in view (IntersectionObserver + one rAF scroll loop)
+   - [data-glow] (older sections): a faint warm light follows the pointer
    - [data-unveil] media: open from a soft inset when they come into view (400 ms); on screen at load = shown at once
    Fine pointers only for the pointer effects; under reduced motion nothing moves and nothing is hidden. */
 (function () {
   var W = window, d = document, H = d.documentElement;
   var RM = W.matchMedia('(prefers-reduced-motion: reduce)'), FINE = W.matchMedia('(hover: hover) and (pointer: fine)');
+  var each = function (s, f) { Array.prototype.forEach.call(d.querySelectorAll(s), f); };
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
   /* ---------- header: hide on the way down */
   var hdr = d.querySelector('[data-hdr]');
@@ -206,7 +221,7 @@
     hdr.addEventListener('pointerenter', function () { hdr.classList.remove('is-hidden'); });
   }
 
-  /* ---------- buttons: light under the pointer, gold ones lean in */
+  /* ---------- buttons and [data-magnetic]: light under the pointer, gold ones and magnetic ones lean in */
   if (FINE.matches && !RM.matches) {
     var cur = null, px = 0, py = 0, raf = 0;
     var paint = function () {
@@ -214,13 +229,13 @@
       var r = cur.getBoundingClientRect(), x = px - r.left, y = py - r.top;
       cur.style.setProperty('--bx', x.toFixed(0) + 'px'); cur.style.setProperty('--by', y.toFixed(0) + 'px');
       if (cur.hasAttribute('data-magnetic') || cur.classList.contains('btn--gold')) {
-        var mx = Math.max(-6, Math.min(6, (x - r.width / 2) * 0.1)), my = Math.max(-4, Math.min(4, (y - r.height / 2) * 0.18));
+        var mx = clamp((x - r.width / 2) * 0.1, -6, 6), my = clamp((y - r.height / 2) * 0.18, -4, 4);
         cur.style.setProperty('--mgx', mx.toFixed(1) + 'px'); cur.style.setProperty('--mgy', my.toFixed(1) + 'px');
       }
     };
     var rest = function (b) { b.style.setProperty('--mgx', '0px'); b.style.setProperty('--mgy', '0px'); };
     d.addEventListener('pointermove', function (e) {
-      var b = e.target.closest ? e.target.closest('.btn') : null;
+      var b = e.target.closest ? e.target.closest('.btn,[data-magnetic]') : null;
       if (cur && cur !== b) { rest(cur); }
       cur = b; if (!b) return;
       px = e.clientX; py = e.clientY; if (!raf) raf = requestAnimationFrame(paint);
@@ -229,8 +244,62 @@
     W.addEventListener('blur', function () { if (cur) rest(cur); cur = null; });
   }
 
-  /* ---------- [data-glow]: a warm light follows the pointer across a section */
-  if (FINE.matches && !RM.matches) Array.prototype.forEach.call(d.querySelectorAll('[data-glow]'), function (s) {
+  /* ---------- [data-lamp]: the pendant-lamp spotlight */
+  var lamps = Array.prototype.slice.call(d.querySelectorAll('[data-lamp]'));
+  if (lamps.length) {
+    if (!FINE.matches || RM.matches) lamps.forEach(function (s) { s.classList.add('is-lamp'); });
+    else {
+      var on = null, tx = 0, ty = 0, cx = 0, cy = 0, lr = 0;
+      var loop = function () {
+        lr = 0; if (!on) return;
+        cx += (tx - cx) * 0.14; cy += (ty - cy) * 0.14;
+        on.style.setProperty('--lx', cx.toFixed(1) + 'px'); on.style.setProperty('--ly', cy.toFixed(1) + 'px');
+        if (Math.abs(tx - cx) > 0.4 || Math.abs(ty - cy) > 0.4) lr = requestAnimationFrame(loop);
+      };
+      lamps.forEach(function (s) {
+        s.addEventListener('pointerenter', function (e) {
+          var r = s.getBoundingClientRect(); on = s;
+          tx = cx = e.clientX - r.left; ty = cy = e.clientY - r.top;
+          s.style.setProperty('--lx', cx.toFixed(1) + 'px'); s.style.setProperty('--ly', cy.toFixed(1) + 'px');
+          s.classList.add('is-lamp');
+        });
+        s.addEventListener('pointermove', function (e) {
+          var r = s.getBoundingClientRect(); on = s; tx = e.clientX - r.left; ty = e.clientY - r.top;
+          if (!lr) lr = requestAnimationFrame(loop);
+        }, { passive: true });
+        s.addEventListener('pointerleave', function () { s.classList.remove('is-lamp'); if (on === s) on = null; });
+      });
+    }
+  }
+
+  /* ---------- [data-par]: scroll parallax, only while in view */
+  var pars = RM.matches ? [] : Array.prototype.slice.call(d.querySelectorAll('[data-par]'));
+  if (pars.length && 'IntersectionObserver' in W) {
+    var live = [], pt = false;
+    var step = function () {
+      pt = false; var vh = W.innerHeight;
+      live.forEach(function (el) {
+        var f = clamp(parseFloat(el.getAttribute('data-par')) || 0, -0.25, 0.25), r = el.getBoundingClientRect();
+        // the element's own translate is part of r: take it back out so the motion does not feed on itself
+        var cur0 = parseFloat(el.getAttribute('data-par-y') || '0');
+        // translateY = distance of the element's centre from the viewport centre x factor (negative factors lag behind
+        // the scroll like a far plane, positive ones run ahead like a near one)
+        var mid = r.top - cur0 + r.height / 2 - vh / 2, y = mid * f;
+        el.setAttribute('data-par-y', y.toFixed(1));
+        el.style.translate = '0 ' + y.toFixed(1) + 'px';
+      });
+    };
+    var pio = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { var i = live.indexOf(e.target); if (e.isIntersecting && i < 0) live.push(e.target); else if (!e.isIntersecting && i >= 0) live.splice(i, 1); });
+      if (!pt) { pt = true; requestAnimationFrame(step); }
+    }, { rootMargin: '20% 0px 20% 0px' });
+    pars.forEach(function (el) { pio.observe(el); });
+    W.addEventListener('scroll', function () { if (!pt && live.length) { pt = true; requestAnimationFrame(step); } }, { passive: true });
+    W.addEventListener('resize', function () { if (!pt && live.length) { pt = true; requestAnimationFrame(step); } });
+  }
+
+  /* ---------- [data-glow]: a warm light follows the pointer across a section (older markup) */
+  if (FINE.matches && !RM.matches) each('[data-glow]', function (s) {
     var gx = 0, gy = 0, f = 0;
     s.addEventListener('pointermove', function (e) {
       gx = e.clientX; gy = e.clientY;
@@ -255,880 +324,322 @@
 })();
 
 ;
-/* cat-reel.js: the home page's "Shop by category" stage and reel (markup: components/cat-reel.mjs, styles:
-   components/cat-reel.css). V6: the front card's category is shown large on the stage, crossfading from one still to the
-   next (only the shown still and the next one are loaded). A drum of category cards turns up and down. Drag or flick it with a mouse or pen, swipe sideways on a touch screen
-   (up and down still scrolls the page), use the arrow keys or the step buttons, or pick a category chip: it glides and
-   settles on the nearest card. On its own it steps every 3.5 s while on screen, and holds while hovered, focused,
-   handled, paused with its button, or out of sight. Every card stays a real link: the front card opens its menu page,
-   a card behind it turns the reel to it. Without this file, or if anything here fails, the cards stay the tile grid.
-   Reduced motion: no autoplay, no blur, no animated turns. */
+/* home-middle.js (V2 Golden Hour, owner HOME-B): the "Seven years" rail and the "What's inside" hotspots.
+   Seven years ([data-sy]): on screens 900 px and wider, with motion allowed, the rail pins (CSS, .is-live) for as much
+   scroll as it is wider than the screen and slides sideways with the scroll; the year whose dot is nearest the reading
+   line is lit and a bar shows how far along you are. Narrow screens and reduced motion keep the plain list or grid.
+   What's inside ([data-wi]): hover, focus or tap a light to show its label (CSS shows it on hover and focus even
+   without this file); a tap pins it, Escape or a tap elsewhere lets it go, and a label near the screen edge is moved in.
+   Hovering a fact in the list lights its spot. */
 (function () {
   'use strict';
   var d = document, W = window;
-  var root = d.querySelector('[data-reel]');
-  if (!root || !W.requestAnimationFrame) return;
-  var q = function (s) { return root.querySelector(s); };
-  var stage = q('[data-reel-stage]'), list = q('[data-reel-list]');
-  var items = Array.prototype.slice.call(root.querySelectorAll('[data-reel-item]'));
-  var n = items.length;
-  if (!stage || !list || n < 3) return;
+  var mq = function (q) { return W.matchMedia ? W.matchMedia(q) : { matches: false, addEventListener: null }; };
+  var RM = mq('(prefers-reduced-motion: reduce)'), WIDE = mq('(min-width: 56.25em)');
+  var each = function (sel, fn) { Array.prototype.forEach.call(d.querySelectorAll(sel), fn); };
+  var listen = function (m, fn) { if (m.addEventListener) m.addEventListener('change', fn); else if (m.addListener) m.addListener(fn); };
 
-  var RM = W.matchMedia('(prefers-reduced-motion: reduce)');
-  // curve: share of a 60-degree turn between neighbours; distance: camera distance in card widths;
-  // dim: how dark a neighbour gets; friction: how soon a flick stops; every: autoplay step in ms.
-  var CFG = { curve: 0.6, distance: 3, gap: 22, dim: 0.45, friction: 0.5, every: 3500 };
-  var STEP = CFG.curve * Math.PI / 3, DEG = 180 / Math.PI, OMEGA = 11;
-  var links = items.map(function (li) { return li.querySelector('a'); });
-  var chips = Array.prototype.slice.call(root.querySelectorAll('[data-reel-chip]'));
-  var ui = {
-    prev: q('[data-reel-prev]'), next: q('[data-reel-next]'), play: q('[data-reel-play]'), playT: q('[data-reel-play-t]'),
-    num: q('[data-reel-num]'), name: q('[data-reel-name]'), lead: q('[data-reel-lead]'), go: q('[data-reel-go]'),
-    goT: q('[data-reel-go-t]'), live: q('[data-reel-live]'), prog: q('.ht-reel__prog i'), t1: q('[data-reel-thumb]'), t2: q('[data-reel-thumb2]')
-  };
-
-  var pics = Array.prototype.slice.call(root.querySelectorAll('[data-reel-pic]')), shown = 0, outT = 0;
-  var pos = 0, vel = 0, target = 0, mode = 'rest', raf = 0, last = 0;
-  var front = -1, lit = -1, said = 0, R = 500, L = 330, cardW = 500;
-  var drag = null, block = false;
-  var timer = 0, coolT = 0, cool = 0, paused = false, hover = false, focusIn = false, seen = false;
-  var mod = function (x) { return ((x % n) + n) % n; };
-  var idx = function (x) { return mod(Math.round(x)); };
-  var pad = function (i) { return (i < 10 ? '0' : '') + i; };
-
-  /* ---------- drawing: each card sits on a drum whose axis runs left to right */
-  function render() {
-    var b = RM.matches ? 0 : Math.min(2.6, Math.max(0, Math.abs(vel) - 0.9) * 0.6);
-    var f = b > 0.25 ? 'blur(' + b.toFixed(2) + 'px)' : '';
-    for (var i = 0; i < n; i++) {
-      var li = items[i], s = li.style, dd = (i - pos) % n;
-      if (dd < -n / 2) dd += n; else if (dd >= n / 2) dd -= n;
-      var a = Math.abs(dd);
-      if (a > 2.35) { if (li._on !== 0) { s.visibility = 'hidden'; li._on = 0; } continue; }
-      if (li._on !== 1) { s.visibility = ''; li._on = 1; }
-      var th = dd * STEP, y = R * Math.sin(th), z = R * (Math.cos(th) - 1);
-      s.transform = 'translate3d(0,' + y.toFixed(2) + 'px,' + z.toFixed(2) + 'px) rotateX(' + (-th * DEG).toFixed(3) + 'deg)';
-      s.zIndex = String(50 - Math.round(a * 10));
-      s.opacity = a < 1.3 ? '' : Math.max(0, (2.35 - a) / 1.05).toFixed(3);
-      s.setProperty('--shade', (CFG.dim * Math.min(1, a)).toFixed(3));
-      if (s.filter !== f) s.filter = f;
+  // ---------------------------------------------------------------- Seven years
+  each('[data-sy]', function (root) {
+    var scrub = root.querySelector('[data-sy-scrub]'), rail = root.querySelector('[data-sy-rail]');
+    var pin = root.querySelector('.sy__pin');
+    var track = root.querySelector('[data-sy-track]'), bar = root.querySelector('[data-sy-bar]');
+    var yrs = Array.prototype.slice.call(root.querySelectorAll('[data-sy-yr]'));
+    if (!scrub || !pin || !rail || !track || !yrs.length) return;
+    var live = false, dist = 0, raf = 0, cur = -1, inView = true;
+    function setOn(i) {
+      if (i === cur) return;
+      cur = i;
+      yrs.forEach(function (y, k) { y.classList.toggle('is-on', k === i); });
     }
-    var m = mod(pos);
-    if (ui.t1) ui.t1.style.transform = 'translateX(' + (m * 100).toFixed(1) + '%)';
-    if (ui.t2) ui.t2.style.transform = 'translateX(' + ((m - n) * 100).toFixed(1) + '%)';
-  }
-
-  function measure() {
-    var w = items[0].offsetWidth, h = items[0].offsetHeight;
-    if (!w || !h) return;
-    cardW = w; L = h + CFG.gap; R = L / STEP;
-    list.style.perspective = Math.round(CFG.distance * w) + 'px';
-    fitLead();
-    render();
-  }
-  // the caption keeps the height of its longest line, so the button and chips never jump as the reel turns
-  function fitLead() {
-    if (!ui.lead) return;
-    var keep = ui.lead.textContent, h = 0;
-    ui.lead.style.minHeight = '0px';
-    items.forEach(function (li) { ui.lead.textContent = li.getAttribute('data-lead'); h = Math.max(h, ui.lead.offsetHeight); });
-    ui.lead.textContent = keep;
-    ui.lead.style.minHeight = h ? h + 'px' : '';
-  }
-
-  /* ---------- motion: a critically damped spring toward the target card, solved exactly each frame */
-  function kick() { if (!raf) { last = 0; raf = W.requestAnimationFrame(tick); } }
-  function tick(t) {
-    raf = 0;
-    var dt = last ? Math.min(0.064, (t - last) / 1000) : 1 / 60;
-    last = t;
-    if (mode === 'spring') {
-      var x0 = pos - target, c = vel + OMEGA * x0, e = Math.exp(-OMEGA * dt);
-      pos = target + (x0 + c * dt) * e;
-      vel = (vel - OMEGA * c * dt) * e;
-      if (Math.abs(pos - target) < 0.0006 && Math.abs(vel) < 0.03) { pos = target; vel = 0; mode = 'rest'; }
-    } else if (mode === 'drag') {
-      vel = dragVel(t);
-      setFront(idx(pos));
-    }
-    render();
-    if (mode === 'rest') settle(); else raf = W.requestAnimationFrame(tick);
-  }
-
-  function settle() {
-    var i = idx(target);
-    pos = target = i; vel = 0;
-    render();
-    setFront(i);
-    if (lit !== i) { if (lit > -1) items[lit].classList.remove('is-lit'); items[i].classList.add('is-lit'); lit = i; }
-    if (i !== said && ui.live) { said = i; ui.live.textContent = items[i].getAttribute('data-name') + ', ' + (i + 1) + ' of ' + n; }
-    schedule();
-  }
-  function unlight() { if (lit > -1) { items[lit].classList.remove('is-lit'); lit = -1; } }
-
-  function move(t) {
-    target = Math.round(t);
-    setFront(idx(target));
-    unlight();
-    if (RM.matches) { mode = 'rest'; settle(); return; }
-    mode = 'spring';
-    kick();
-  }
-  function step(k) { move(Math.round(target) + k); }
-  function goTo(i) {
-    var delta = mod(i - idx(target));
-    if (delta > n / 2) delta -= n;
-    if (delta) move(target + delta);
-  }
-
-  /* ---------- which card is in front: only it is in the tab order and the accessibility tree */
-  function setFront(i) {
-    if (i === front) return;
-    var had = front > -1 && d.activeElement === links[front];
-    for (var k = 0; k < n; k++) {
-      var on = k === i;
-      items[k].classList.toggle('is-front', on);
-      links[k].tabIndex = on ? 0 : -1;
-      if (on) items[k].removeAttribute('aria-hidden'); else items[k].setAttribute('aria-hidden', 'true');
-    }
-    var first = front < 0;
-    front = i;
-    if (had) links[i].focus({ preventScroll: true });
-    caption(i, !first);
-  }
-
-  /* ---------- the stage: the new still fades in over the old one (the old stays put underneath, so the light never
-     dips), with a slow push-in. Only the shown still and the next one are laid out (the next one invisibly), so only
-     they load; only the shown one is in the accessibility tree. */
-  function near(i) { var k = mod(i + 1); if (pics[k] && k !== shown) pics[k].classList.add('is-near'); }
-  function showPic(i) {
-    if (!pics.length || i === shown || !pics[i]) return;
-    var next = pics[i], prev = pics[shown];
-    shown = i;
-    W.clearTimeout(outT);
-    pics.forEach(function (p) { if (p !== next && p !== prev) p.classList.remove('is-on', 'is-near', 'is-shown', 'is-out'); });
-    next.classList.remove('is-near', 'is-out'); next.classList.add('is-on'); next.removeAttribute('aria-hidden');
-    void next.offsetWidth; /* lay it out at opacity 0 first, so the fade runs */
-    var reveal = function () {
-      if (pics[shown] !== next) return;
-      prev.classList.remove('is-shown'); prev.classList.add('is-out'); prev.setAttribute('aria-hidden', 'true');
-      next.classList.add('is-shown');
-      outT = W.setTimeout(function () { if (pics[shown] !== prev) prev.classList.remove('is-on', 'is-out'); }, RM.matches ? 0 : 950);
-      near(i);
-    };
-    var img = next.querySelector('img');
-    if (img && !img.complete && img.decode) img.decode().then(reveal, reveal); else W.requestAnimationFrame(reveal);
-  }
-
-  function caption(i, animate) {
-    var li = items[i], name = li.getAttribute('data-name');
-    showPic(i);
-    if (ui.num) ui.num.textContent = pad(i + 1);
-    if (ui.name) ui.name.textContent = name;
-    if (ui.lead) ui.lead.textContent = li.getAttribute('data-lead');
-    if (ui.go) ui.go.setAttribute('href', links[i].getAttribute('href'));
-    if (ui.goT) ui.goT.textContent = 'Shop ' + name.toLowerCase();
-    chips.forEach(function (c, k) { c.classList.toggle('is-on', k === i); });
-    if (animate && !RM.matches && ui.name && ui.name.animate) {
-      var kf = [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }];
-      ui.name.animate(kf, { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' });
-      if (ui.lead) ui.lead.animate(kf, { duration: 340, delay: 40, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
-    }
-  }
-
-  /* ---------- autoplay: a step every 3.5 s, only while it can be watched and nobody is using it */
-  function playing() {
-    return !RM.matches && !paused && !hover && !focusIn && seen && !d.hidden && Date.now() >= cool && mode !== 'drag';
-  }
-  function schedule() {
-    W.clearTimeout(timer); timer = 0;
-    root.classList.remove('is-timing');
-    var on = playing();
-    if (ui.live) ui.live.setAttribute('aria-live', on ? 'off' : 'polite');
-    if (!on || mode !== 'rest') return;
-    if (ui.prog) void ui.prog.offsetWidth;
-    root.classList.add('is-timing');
-    timer = W.setTimeout(function () { timer = 0; root.classList.remove('is-timing'); if (playing()) step(1); }, CFG.every);
-  }
-  function handled() {
-    cool = Date.now() + 7000;
-    W.clearTimeout(coolT);
-    coolT = W.setTimeout(schedule, 7050);
-    schedule();
-  }
-  function setPaused(p) {
-    paused = p;
-    root.classList.toggle('is-paused', p);
-    if (ui.playT) ui.playT.textContent = (p ? 'Play' : 'Pause') + ' the category reel';
-    if (ui.play) ui.play.title = p ? 'Play' : 'Pause';
-    if (!p) { focusIn = false; cool = 0; }
-    schedule();
-  }
-
-  /* ---------- drag (mouse, pen) and sideways swipe (touch) */
-  function dragVel(now) {
-    var s = drag ? drag.s : [], k = s.length - 1, j = k;
-    if (k < 1 || now - s[k][0] > 70) return 0;
-    while (j > 0 && s[k][0] - s[j - 1][0] < 110) j--;
-    var dt = (s[k][0] - s[j][0]) / 1000;
-    if (j === k || dt <= 0) return 0;
-    return drag.touch ? -(s[k][1] - s[j][1]) / dt / (cardW * 0.8) : -(s[k][2] - s[j][2]) / dt / (L * 0.94);
-  }
-  function lamp(e) {
-    if (e.pointerType !== 'mouse' || front < 0 || mode !== 'rest') return;
-    var a = links[front], r = a.getBoundingClientRect();
-    a.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
-    a.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
-  }
-  function down(e) {
-    block = false;
-    if (!e.isPrimary || e.button !== 0) return;
-    drag = { id: e.pointerId, touch: e.pointerType === 'touch', x0: e.clientX, y0: e.clientY, p0: pos, live: false, s: [[e.timeStamp, e.clientX, e.clientY]] };
-  }
-  function moveP(e) {
-    if (!drag || e.pointerId !== drag.id) { lamp(e); return; }
-    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
-    if (!drag.live) {
-      var go = drag.touch ? Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2 : Math.abs(dy) > 6 || Math.abs(dx) > 10;
-      if (!go) return;
-      drag.live = true; drag.x0 = e.clientX; drag.y0 = e.clientY; drag.p0 = pos;
-      try { stage.setPointerCapture(drag.id); } catch (er) { /* capture is a nicety */ }
-      mode = 'drag'; vel = 0; unlight();
-      root.classList.add('is-dragging');
-      handled();
-      dx = dy = 0;
-    }
-    pos = drag.p0 - (drag.touch ? dx / (cardW * 0.8) : dy / (L * 0.94));
-    drag.s.push([e.timeStamp, e.clientX, e.clientY]);
-    if (drag.s.length > 10) drag.s.shift();
-    kick();
-  }
-  function up(e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var g = drag;
-    if (!g.live) { drag = null; return; }
-    var v = e.type === 'pointercancel' ? 0 : dragVel(e.timeStamp);
-    drag = null;
-    root.classList.remove('is-dragging');
-    try { stage.releasePointerCapture(g.id); } catch (er) { /* already released */ }
-    block = true;
-    W.setTimeout(function () { block = false; }, 0);
-    var glide = 0.2 + (1 - CFG.friction) * 0.4, t = Math.round(pos + v * glide), lim = n - 1;
-    if (t - pos > lim) t = Math.floor(pos + lim);
-    if (pos - t > lim) t = Math.ceil(pos - lim);
-    if (g.touch && t === Math.round(g.p0) && Math.abs(pos - g.p0) > 0.12) t = Math.round(g.p0) + (pos > g.p0 ? 1 : -1);
-    vel = RM.matches ? 0 : v;
-    target = t;
-    setFront(idx(t));
-    if (RM.matches) { mode = 'rest'; settle(); } else { mode = 'spring'; kick(); }
-    handled();
-  }
-  function click(e) {
-    if (block) { e.preventDefault(); e.stopPropagation(); block = false; return; }
-    var a = e.target.closest ? e.target.closest('a') : null, i = links.indexOf(a);
-    if (i < 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (i !== idx(target)) { e.preventDefault(); goTo(i); handled(); }
-  }
-  function key(e) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    var t = e.target, onCard = links.indexOf(t) > -1, onRail = t === ui.prev || t === ui.next || t === ui.play;
-    if (!onCard && !onRail) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); handled(); }
-    else if ((e.key === ' ' || e.key === 'Spacebar') && onCard && !RM.matches) { e.preventDefault(); setPaused(!paused); }
-  }
-
-  function wire() {
-    stage.addEventListener('pointerdown', down);
-    stage.addEventListener('pointermove', moveP);
-    stage.addEventListener('pointerup', up);
-    stage.addEventListener('pointercancel', up);
-    stage.addEventListener('click', click, true);
-    stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
-    root.addEventListener('keydown', key);
-    if (ui.prev) ui.prev.addEventListener('click', function () { step(-1); handled(); });
-    if (ui.next) ui.next.addEventListener('click', function () { step(1); handled(); });
-    if (ui.play) ui.play.addEventListener('click', function () { setPaused(!paused); });
-    chips.forEach(function (c) {
-      var i = +c.getAttribute('data-reel-chip'), t = 0;
-      c.addEventListener('click', function (e) {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        if (idx(target) !== i) { e.preventDefault(); goTo(i); handled(); }
-      });
-      c.addEventListener('focus', function () {
-        var kb = true; try { kb = c.matches(':focus-visible'); } catch (er) { /* older engines: treat as keyboard */ }
-        if (kb && idx(target) !== i) { goTo(i); handled(); } /* a tap focuses too: that one is left to the click */
-      });
-      c.addEventListener('pointerenter', function (e) {
-        if (e.pointerType !== 'mouse') return;
-        W.clearTimeout(t);
-        t = W.setTimeout(function () { if (idx(target) !== i) { goTo(i); handled(); } }, 140);
-      });
-      c.addEventListener('pointerleave', function () { W.clearTimeout(t); });
-    });
-    root.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { hover = true; schedule(); } });
-    root.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') handled(); }); /* a touch stops autoplay for a while */
-    root.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { hover = false; schedule(); } });
-    root.addEventListener('focusin', function (e) {
-      var kb = true;
-      try { kb = e.target.matches(':focus-visible'); } catch (er) { /* older engines: treat as keyboard */ }
-      if (kb) { focusIn = true; schedule(); }
-    });
-    root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) { focusIn = false; schedule(); } });
-    d.addEventListener('visibilitychange', schedule);
-    if ('IntersectionObserver' in W) new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; schedule(); }, { threshold: 0.35 }).observe(stage);
-    else seen = true;
-    if ('ResizeObserver' in W) new ResizeObserver(measure).observe(stage); else W.addEventListener('resize', measure);
-    if (d.fonts && d.fonts.ready) d.fonts.ready.then(fitLead);
-    var rm = function () {
-      if (ui.play) ui.play.hidden = RM.matches;
-      if (RM.matches && mode !== 'rest' && mode !== 'drag') { mode = 'rest'; settle(); } else schedule();
-    };
-    if (RM.addEventListener) RM.addEventListener('change', rm); else if (RM.addListener) RM.addListener(rm);
-  }
-
-  function quiet(on) {
-    items.forEach(function (li) {
-      var im = li.querySelector('img'); if (!im) return;
-      if (on) { if (!im.hasAttribute('data-alt')) im.setAttribute('data-alt', im.alt); im.alt = ''; }
-      else if (im.hasAttribute('data-alt')) { im.alt = im.getAttribute('data-alt'); im.removeAttribute('data-alt'); }
-    });
-  }
-  function undo() {
-    quiet(false);
-    root.classList.remove('is-ready', 'is-timing', 'is-paused', 'is-dragging');
-    ['role', 'aria-roledescription', 'aria-label'].forEach(function (a) { root.removeAttribute(a); });
-    list.style.perspective = '';
-    items.forEach(function (li, k) {
-      ['transform', 'visibility', 'opacity', 'filter', 'z-index', '--shade'].forEach(function (p) { li.style.removeProperty(p); });
-      li.removeAttribute('aria-hidden');
-      li.classList.remove('is-front', 'is-lit');
-      links[k].removeAttribute('tabindex');
-    });
-  }
-
-  try {
-    root.setAttribute('role', 'group');
-    root.setAttribute('aria-roledescription', 'carousel');
-    root.setAttribute('aria-label', 'Shop by category');
-    root.classList.add('is-ready');
-    quiet(true);
-    near(0);
-    if (ui.play) ui.play.hidden = RM.matches;
-    measure();
-    setFront(0);
-    items[0].classList.add('is-lit'); lit = 0;
-    wire();
-    schedule();
-    root.ceReel = {
-      next: function () { step(1); }, previous: function () { step(-1); },
-      goTo: function (i) { goTo(mod(Math.round(i))); }, spin: function (k) { move(Math.round(target) + Math.round(k)); },
-      get index() { return idx(target); }, get moving() { return mode !== 'rest'; }
-    };
-  } catch (err) {
-    undo();
-    if (W.console) W.console.warn('cat-reel: fell back to the grid', err);
-  }
-})();
-
-;
-/* home-middle.js: the Room's slow camera (V6, owner HOME-2). As the section passes, the shop's photo settles from a
-   little closer (1.16x) to its resting size (1.08x) and drifts 30 px against the scroll. Nothing else moves; the labels on
-   the photo keep their size (home-middle.css divides by the same scale). Off under reduced motion; without this file
-   the photo simply sits at 1.08x. */
-(function () {
-  'use strict';
-  var d = document, W = window;
-  if (W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  Array.prototype.forEach.call(d.querySelectorAll('[data-hm-room]'), function (root) {
-    var cam = root.querySelector('.hm-room__cam');
-    if (!cam) return;
-    var IO = 'IntersectionObserver' in W, on = !IO, raf = 0;
     function upd() {
       raf = 0;
-      var r = root.getBoundingClientRect(), vh = W.innerHeight || 1;
-      var p = Math.max(0, Math.min(1, (vh - r.top) / (vh + r.height)));
-      cam.style.setProperty('--hm-s', (1.16 - 0.08 * p).toFixed(4));
-      cam.style.setProperty('--hm-y', ((p - 0.5) * 60).toFixed(1) + 'px');
+      if (!live) return;
+      // the pinned block slides down inside the scrub by exactly `dist` while it sticks: that offset is the progress
+      var off = pin.getBoundingClientRect().top - scrub.getBoundingClientRect().top;
+      var p = dist > 0 ? Math.max(0, Math.min(1, off / dist)) : 0;
+      track.style.transform = 'translate3d(' + (-p * dist).toFixed(1) + 'px,0,0)';
+      if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+      // the lit year follows the progress: the first at the start, the last at the end
+      setOn(Math.round(p * (yrs.length - 1)));
     }
-    function req() { if (on && !raf) raf = requestAnimationFrame(upd); }
-    if (IO) new IntersectionObserver(function (es) { on = es[es.length - 1].isIntersecting; req(); }, { rootMargin: '120px 0px' }).observe(root);
+    function req() { if (live && inView && !raf) raf = requestAnimationFrame(upd); }
+    function measure() {
+      var want = WIDE.matches && !RM.matches;
+      if (want !== live) {
+        live = want;
+        root.classList.toggle('is-live', live);
+        if (!live) { track.style.transform = ''; if (bar) bar.style.transform = ''; scrub.style.removeProperty('--sy-dist'); scrub.style.removeProperty('--sy-ch'); setOn(-1); return; }
+      }
+      if (!live) return;
+      dist = Math.max(0, Math.ceil(track.scrollWidth - rail.clientWidth));
+      scrub.style.setProperty('--sy-dist', dist + 'px');
+      scrub.style.setProperty('--sy-ch', Math.ceil(pin.offsetHeight) + 'px');
+      req();
+    }
+    if ('IntersectionObserver' in W) new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; req(); }, { rootMargin: '200px 0px' }).observe(scrub);
     W.addEventListener('scroll', req, { passive: true });
-    W.addEventListener('resize', req);
+    W.addEventListener('resize', measure);
+    listen(RM, measure); listen(WIDE, measure);
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(measure);
+    W.addEventListener('load', measure);
+    measure();
+  });
+
+  // ---------------------------------------------------------------- What's inside
+  each('[data-wi]', function (root) {
+    var spots = Array.prototype.slice.call(root.querySelectorAll('[data-wi-spot]'));
+    var facts = Array.prototype.slice.call(root.querySelectorAll('[data-wi-fact]'));
+    if (!spots.length) return;
+    var pinned = -1;
+    function fit(spot) {
+      var tip = spot.querySelector('.wi__tip');
+      if (!tip) return;
+      tip.style.removeProperty('--wi-dx');
+      var r = tip.getBoundingClientRect(), vw = d.documentElement.clientWidth || W.innerWidth, m = 12, dx = 0;
+      if (r.left < m) dx = m - r.left; else if (r.right > vw - m) dx = vw - m - r.right;
+      if (dx) tip.style.setProperty('--wi-dx', Math.round(dx) + 'px');
+    }
+    function light(i) {
+      spots.forEach(function (s, k) {
+        var on = k === i;
+        s.classList.toggle('is-on', on);
+        var b = s.querySelector('.wi__dot');
+        if (b) b.setAttribute('aria-expanded', on && pinned === k ? 'true' : 'false');
+        if (on) fit(s);
+      });
+      facts.forEach(function (f) { f.classList.toggle('is-on', +f.getAttribute('data-wi-fact') === i); });
+    }
+    spots.forEach(function (s, k) {
+      var b = s.querySelector('.wi__dot');
+      if (!b) return;
+      s.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(k); fit(s); });
+      s.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(-1); });
+      b.addEventListener('focus', function () { fit(s); facts.forEach(function (f) { f.classList.toggle('is-on', +f.getAttribute('data-wi-fact') === k); }); });
+      b.addEventListener('blur', function () { if (pinned < 0) light(-1); });
+      b.addEventListener('click', function () { pinned = pinned === k ? -1 : k; light(pinned); });
+      b.addEventListener('keydown', function (e) { if (e.key === 'Escape') { pinned = -1; light(-1); } });
+    });
+    facts.forEach(function (f) {
+      var i = +f.getAttribute('data-wi-fact');
+      f.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(i); });
+      f.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && pinned < 0) light(-1); });
+    });
+    d.addEventListener('pointerdown', function (e) { if (pinned >= 0 && !root.contains(e.target)) { pinned = -1; light(-1); } });
+    W.addEventListener('resize', function () { spots.forEach(function (s) { if (s.classList.contains('is-on')) fit(s); }); });
     root.classList.add('is-live');
-    req();
   });
 })();
 
 ;
-// insider-letter.js: the Insider Program band as a sealed letter (components/insider-letter.mjs).
-// The page is written open. When this script runs, and the visitor has not asked for reduced motion, a band that is
-// still out of view is folded away: the letter is tucked inside the envelope and the flap is shut. When about 45% of
-// the band is in view the seal is pressed, the flap lifts, the letter rises out, travels to its place while the
-// envelope settles to the left (above it on phones), and unfolds; the tulip emblem rises from the letterhead and a light
-// crosses the paper. The envelope is a button that folds the letter away again and opens it again (the same timeline, played
-// backwards). Focus entering the band before it has opened opens it at once. If anything is missing, the band stays open.
-(function () {
-  'use strict';
-  var bands = document.querySelectorAll('[data-il]');
-  if (!bands.length) return;
-  var mq = function (q) { return window.matchMedia ? window.matchMedia(q) : { matches: false }; };
-  var RM = mq('(prefers-reduced-motion: reduce)');
-  var FINE = mq('(hover: hover) and (pointer: fine)');
-  var CAN = typeof Element.prototype.animate === 'function' && 'IntersectionObserver' in window;
-  var T = 2340; // the opening, in ms
-  var BACK = 1.3; // the fold plays the opening backwards, this much faster
-  var EASE = 'cubic-bezier(.16,1,.3,1)';
-
-  for (var i = 0; i < bands.length; i++) {
-    try { setup(bands[i]); } catch (e) { reopen(bands[i]); }
-  }
-
-  // something failed: leave the band as the page wrote it, open and readable
-  function reopen(root) {
-    root.classList.remove('il--closed', 'il--js');
-    var l = root.querySelector('.il-letter');
-    if (l) { l.inert = false; l.removeAttribute('aria-hidden'); }
-  }
-
-  function setup(root) {
-    var q = function (s) { return root.querySelector(s); };
-    var stage = q('.il-stage'), env = q('.il-env'), box = q('.il-env__box'), letter = q('.il-letter');
-    var card = q('.il-card'), top = q('.il-panel--top'), bot = q('.il-panel--bot'), flap = q('.il-env__flap');
-    var btn = q('.il-toggle'), label = q('.il-toggle__t') || q('.il-toggle__label'), seal = q('.il-seal'), ring = q('.il-seal__ring');
-    var sheen = q('.il-sheen i'), glowL = q('.il-glow--letter');
-    if (!stage || !env || !box || !letter || !card || !top || !bot || !flap || !btn) return;
-    var glide = [q('.il-env__back'), q('.il-env__front'), flap, seal, btn, q('.il-glow--env')];
-    var pop = { glow: q('.il-pop__glow'), mark: q('.il-pop__mark'), rule: q('.il-pop__rule') };
-
-    var state = 'open'; // open | closed | opening | closing
-    var anims = [];
-    var token = 0;
-    var opened = false; // the letter has been opened once (by the scroll, the button or focus)
-    var pressing = false; // a pointer is pressing the button: its focus is not a keyboard visit
-
-    root.classList.add('il--js');
-
-    // the button says at once what it will do next; the letter is hidden from keyboards and screen readers only
-    // while it is really tucked away in the envelope
-    function aria(open) {
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (label) label.textContent = open ? 'Fold the letter' : 'Open the letter';
-    }
-    function tucked(yes) {
-      letter.inert = yes;
-      if (yes) letter.setAttribute('aria-hidden', 'true'); else letter.removeAttribute('aria-hidden');
-    }
-
-    // layout offsets inside the stage (transforms do not change them)
-    function offs(el) {
-      var x = 0, y = 0;
-      while (el && el !== stage) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
-      return el === stage ? { x: x, y: y } : null;
-    }
-
-    // where the folded letter sits in the envelope, how far it rises to clear the pocket, and where the closed
-    // envelope waits (centred in the band on a wide screen; in its own place, above the letter, on a phone)
-    function measure() {
-      var lw = letter.offsetWidth, ht = top.offsetHeight, bw = box.offsetWidth, bh = box.offsetHeight;
-      var lp = offs(letter), bp = offs(box), ep = offs(env);
-      if (!lw || !ht || !bw || !bh || !lp || !bp || !ep) return null;
-      var stacked = lp.y >= ep.y + env.offsetHeight - 2;
-      var s = Math.min(0.78 * bw / lw, 0.6 * bh / ht);
-      var tuck = 0.05 * bh;
-      var rise = tuck + ht * s - 0.56 * bh * (1 - lw * s / bw) + 6;
-      var ex = stacked ? 0 : stage.clientWidth / 2 - (bp.x + bw / 2);
-      var ey = stacked ? 0 : stage.clientHeight / 2 - (bp.y + bh / 2);
-      var high = bp.y + ey + tuck - rise; // the top of the risen letter
-      if (high < -24) ey += -24 - high;
-      return { s: s, rise: rise, ex: ex, ey: ey, dx: bp.x + bw / 2 + ex - (lp.x + lw / 2), dy: bp.y + ey + tuck - lp.y };
-    }
-
-    function setVars(g) {
-      var st = root.style;
-      st.setProperty('--il-s', g.s.toFixed(4));
-      st.setProperty('--il-dx', g.dx.toFixed(1) + 'px');
-      st.setProperty('--il-dy', g.dy.toFixed(1) + 'px');
-      st.setProperty('--il-ex', g.ex.toFixed(1) + 'px');
-      st.setProperty('--il-ey', g.ey.toFixed(1) + 'px');
-    }
-
-    // the whole opening as one timeline; every animation ends at T, so the set can also be played backwards
-    function build(g) {
-      var list = [];
-      var add = function (el, kf, delay, dur, easing) {
-        if (!el) return;
-        list.push(el.animate(kf, { delay: delay, duration: dur, endDelay: T - delay - dur, fill: 'both', easing: easing || 'linear' }));
-      };
-      var px = function (n) { return n.toFixed(1) + 'px'; };
-      var low = 'translateY(' + px(g.dy) + ') scale(' + g.s.toFixed(4) + ') rotate(0deg)';
-      var up = 'translateY(' + px(g.dy - g.rise) + ') scale(' + g.s.toFixed(4) + ') rotate(-2.5deg)';
-      var r = 360 / 980;
-      // the seal is pressed and lifts as it lets go
-      add(seal, [{ scale: '1' }, { scale: '.93', offset: 0.3 }, { scale: '1.07', offset: 0.65 }, { scale: '1' }], 0, 480, 'ease-in-out');
-      add(ring, [{ opacity: 0 }, { opacity: 0.95, offset: 0.35 }, { opacity: 0 }], 40, 640, 'ease-out');
-      // the flap lifts, and once it passes upright it falls behind the letter
-      add(flap, [
-        { transform: 'perspective(1100px) rotateX(0deg)', zIndex: 4, easing: 'cubic-bezier(.5,0,.85,.55)' },
-        { transform: 'perspective(1100px) rotateX(90deg)', zIndex: 4, offset: 0.5 },
-        { transform: 'perspective(1100px) rotateX(90deg)', zIndex: 0, offset: 0.5, easing: 'cubic-bezier(.15,.5,.35,1)' },
-        { transform: 'perspective(1100px) rotateX(180deg)', zIndex: 0 }
-      ], 200, 600);
-      // the letter rises out of the pocket (behind its face), then travels to its place in front of everything
-      add(letter, [
-        { transform: low, zIndex: 2, easing: 'cubic-bezier(.3,0,.2,1)' },
-        { transform: up, zIndex: 2, offset: r },
-        { transform: up, zIndex: 7, offset: r, easing: 'cubic-bezier(.25,.6,.25,1)' },
-        { transform: 'translateY(0px) scale(1) rotate(0deg)', zIndex: 7 }
-      ], 700, 980);
-      add(letter, [
-        { translate: px(g.dx) + ' 0px' },
-        { translate: px(g.dx) + ' 0px', offset: r, easing: 'cubic-bezier(.55,0,.2,1)' },
-        { translate: '0px 0px' }
-      ], 700, 980);
-      // the envelope settles into its own place as the letter flies
-      glide.forEach(function (el) {
-        add(el, [{ translate: px(g.ex) + ' ' + px(g.ey) }, { translate: '0px 0px' }], 1060, 660, 'cubic-bezier(.55,0,.25,1)');
-      });
-      add(glowL, [{ opacity: 0.12 }, { opacity: 1 }], 1060, 900, 'ease-out');
-      // the lower half unfolds towards the reader
-      add(bot, [{ transform: 'translateZ(1px) rotateX(180deg)' }, { transform: 'translateZ(0px) rotateX(0deg)' }], 1520, 580, 'cubic-bezier(.45,0,.2,1)');
-      // the letterhead comes up: the rule draws out, the light warms, then the emblem rises (uniform scale only:
-      // the client's mark is never squashed or stretched)
-      add(pop.rule, [{ opacity: 0, scale: '0 1' }, { opacity: 1, scale: '1 1' }], 1760, 380, EASE);
-      add(pop.glow, [{ opacity: 0, scale: '.6' }, { opacity: 1, scale: '1' }], 1800, 380, EASE);
-      add(pop.mark, [{ opacity: 0, translate: '0px 26%', scale: '.82' }, { opacity: 1, translate: '0px 0%', scale: '1' }], 1850, 420, 'cubic-bezier(.3,1.3,.5,1)');
-      // one light crosses the paper as it settles
-      add(sheen, [
-        { opacity: 0, transform: 'translateX(0%) skewX(-16deg)' },
-        { opacity: 1, offset: 0.3 },
-        { opacity: 1, offset: 0.7 },
-        { opacity: 0, transform: 'translateX(380%) skewX(-16deg)' }
-      ], 1820, 520, 'cubic-bezier(.45,0,.3,1)');
-      return list;
-    }
-
-    function stop() { anims.forEach(function (a) { a.cancel(); }); anims = []; }
-
-    function settleOpen() {
-      token++;
-      root.classList.remove('il--closed');
-      stop();
-      state = 'open';
-      aria(true);
-      tucked(false);
-    }
-
-    function settleClosed() {
-      token++;
-      var g = measure();
-      if (!g) { settleOpen(); return; }
-      setVars(g);
-      root.classList.add('il--closed');
-      stop();
-      state = 'closed';
-      aria(false);
-      tucked(true);
-    }
-
-    function watch(forward) {
-      var t = ++token;
-      Promise.all(anims.map(function (a) { return a.finished; })).then(function () {
-        if (t !== token) return;
-        if (forward) settleOpen(); else settleClosed();
-      }, function () {});
-    }
-
-    function turn(forward) {
-      anims.forEach(function (a) {
-        a.playbackRate = forward ? 1 : -BACK;
-        if (a.playState !== 'running') a.play();
-      });
-      state = forward ? 'opening' : 'closing';
-      aria(forward);
-      if (forward) tucked(false);
-      watch(forward);
-    }
-
-    function open(now) {
-      if (state === 'open') return;
-      opened = true;
-      if (now || RM.matches || !CAN) { settleOpen(); return; }
-      if (state === 'closing') { turn(true); return; }
-      if (state === 'opening') return;
-      var g = measure();
-      if (!g) { settleOpen(); return; }
-      setVars(g);
-      stop();
-      anims = build(g);
-      root.classList.remove('il--closed');
-      state = 'opening';
-      aria(true);
-      tucked(false);
-      watch(true);
-    }
-
-    function close() {
-      if (state === 'closed') return;
-      untilt();
-      if (RM.matches || !CAN) { settleClosed(); return; }
-      if (state === 'opening') { turn(false); return; }
-      if (state === 'closing') return;
-      var g = measure();
-      if (!g) return;
-      setVars(g);
-      stop();
-      anims = build(g);
-      anims.forEach(function (a) { a.playbackRate = -BACK; a.currentTime = T; });
-      state = 'closing';
-      aria(false);
-      watch(false);
-    }
-
-    btn.addEventListener('pointerdown', function () {
-      pressing = true;
-      setTimeout(function () { pressing = false; }, 800);
-    });
-    btn.addEventListener('click', function () {
-      pressing = false;
-      if (state === 'open' || state === 'opening') close(); else open(false);
-    });
-
-    // a keyboard (or assistive technology) visit before the letter has opened opens it at once
-    root.addEventListener('focusin', function (e) {
-      if (state === 'open' || pressing) return;
-      if (state === 'closing' && letter.contains(e.target)) { open(true); return; } // caught on its way back in
-      if (opened && state !== 'opening') return; // folded away on purpose: the button opens it
-      if (e.target === btn) {
-        var kb = true;
-        try { kb = btn.matches(':focus-visible'); } catch (err) { kb = true; }
-        if (!kb) return;
-      }
-      open(true);
-    });
-
-    // the card leans a little towards a mouse pointer; the pop-up layers sit at different depths
-    var rx = 0, ry = 0, raf = 0;
-    var tilt = function () {
-      raf = 0;
-      card.style.setProperty('--il-rx', rx.toFixed(2) + 'deg');
-      card.style.setProperty('--il-ry', ry.toFixed(2) + 'deg');
-    };
-    function untilt() {
-      rx = ry = 0;
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      card.style.removeProperty('--il-rx');
-      card.style.removeProperty('--il-ry');
-    }
-    if (FINE.matches) {
-      root.addEventListener('pointermove', function (e) {
-        if (state !== 'open' || e.pointerType !== 'mouse' || RM.matches) return;
-        var r = letter.getBoundingClientRect();
-        var x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2 + 240);
-        var y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2 + 240);
-        ry = Math.max(-1, Math.min(1, x)) * 5;
-        rx = Math.max(-1, Math.min(1, y)) * -4;
-        if (!raf) raf = requestAnimationFrame(tilt);
-      });
-      root.addEventListener('pointerleave', function () {
-        rx = ry = 0;
-        if (!raf) raf = requestAnimationFrame(tilt);
-      });
-    }
-
-    // reduced motion, or no animation support: the band stays open and the button opens and folds it at once
-    if (RM.matches || !CAN) return;
-
-    // fold the letter away only while the band is out of view, so nobody sees it jump
-    var vh = window.innerHeight || document.documentElement.clientHeight;
-    var rc = root.getBoundingClientRect();
-    if (Math.min(rc.bottom, vh) - Math.max(rc.top, 0) > 60) return;
-    var g0 = measure();
-    if (!g0) return;
-    setVars(g0);
-    root.classList.add('il--closed');
-    state = 'closed';
-    aria(false);
-    tucked(true);
-
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        var h = window.innerHeight || document.documentElement.clientHeight;
-        if (en.intersectionRatio < 0.45 && en.intersectionRect.height < h * 0.5) return;
-        io.disconnect();
-        if (!opened && state === 'closed') open(false);
-      });
-    }, { threshold: [0, 0.1, 0.2, 0.3, 0.45, 0.5, 0.6] });
-    io.observe(root);
-
-    var rt = 0;
-    window.addEventListener('resize', function () {
-      clearTimeout(rt);
-      rt = setTimeout(function () {
-        if (state !== 'closed') return;
-        var g = measure();
-        if (g) setVars(g);
-      }, 150);
-    });
-
-    if (RM.addEventListener) {
-      RM.addEventListener('change', function () {
-        if (!RM.matches) return;
-        if (state === 'opening' || (state === 'closed' && !opened)) open(true);
-        else if (state === 'closing') settleClosed();
-      });
-    }
-  }
-})();
-
-;
-/* our-story.js: the Our Story page as a scroll-through story. Markup: pages/our-story.mjs; styles: styles/components/our-story.css.
-   Without this script, or under reduced motion, the chapters stay a calm stacked story. With it: the year marker and the
-   progress rail follow the chapter on screen, the 1910 chapter swaps its drawing for its second beat, and browsers without
-   scroll-driven animations get the beats through IntersectionObserver classes. One rAF-throttled scroll handler, idle while
-   the story is off screen. Native scrolling throughout: nothing here captures the wheel or moves the page. */
+/* insider-letter.js (V2 Golden Hour, owner HOME-B; the file keeps its old name): the Insider card ([data-in]).
+   On a mouse, the card tilts toward the pointer (eased, in requestAnimationFrame) and a soft glare follows it; when the
+   pointer leaves, it eases back to its resting angle. Touch, pens and reduced motion leave it at rest (CSS). */
 (function () {
   'use strict';
   var d = document, W = window;
-  var root = d.querySelector('[data-os]');
-  if (!root || !('IntersectionObserver' in W) || !W.requestAnimationFrame) return;
-  var RM = W.matchMedia ? W.matchMedia('(prefers-reduced-motion: reduce)') : null;
-  if (RM && RM.matches) return;
-  /* phones: the calm stacked story, like reduced motion (pinned scenes left the text readable only in short spells) */
-  if (W.matchMedia && W.matchMedia('(max-width: 43.6875em)').matches) return;
+  var RM = W.matchMedia ? W.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var FINE = W.matchMedia ? W.matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
+  Array.prototype.forEach.call(d.querySelectorAll('[data-in]'), function (root) {
+    var stage = root.querySelector('[data-in-stage]'), card = root.querySelector('[data-in-card]');
+    if (!stage || !card) return;
+    var raf = 0, tx = 0, ty = 0, x = 0, y = 0;
+    function frame() {
+      raf = 0;
+      x += (tx - x) * 0.12;
+      y += (ty - y) * 0.12;
+      card.style.setProperty('--rx', (7 - y * 10).toFixed(2) + 'deg');
+      card.style.setProperty('--ry', (-16 + x * 20).toFixed(2) + 'deg');
+      card.style.setProperty('--gx', (50 + x * 45).toFixed(1) + '%');
+      card.style.setProperty('--gy', (50 + y * 45).toFixed(1) + '%');
+      if (Math.abs(tx - x) > 0.002 || Math.abs(ty - y) > 0.002) raf = requestAnimationFrame(frame);
+      else if (!tx && !ty) card.classList.remove('is-tilt');
+    }
+    function go() { if (!raf) raf = requestAnimationFrame(frame); }
+    root.addEventListener('pointermove', function (e) {
+      if (RM.matches || !FINE.matches || e.pointerType !== 'mouse') return;
+      var r = stage.getBoundingClientRect();
+      tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+      ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+      card.classList.add('is-tilt');
+      go();
+    });
+    root.addEventListener('pointerleave', function () { tx = 0; ty = 0; go(); });
+  });
+})();
 
-  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
-  var chs = Array.prototype.slice.call(root.querySelectorAll('[data-os-ch]'));
-  if (!chs.length) return;
-  var SD = !!(W.CSS && W.CSS.supports && W.CSS.supports('animation-timeline: view()'));
-  var yr = root.querySelector('[data-os-yr]');
-  var ticks = Array.prototype.slice.call(root.querySelectorAll('[data-os-tick]'));
-  var swaps = Array.prototype.slice.call(root.querySelectorAll('[data-os-swap]'));
-  var tops = [], sw = [], swapTops = [], rootTop = 0, span = 1, vh = 1, cur = -1, ticking = false, near = true, rollT = 0;
-  var hudBox = root.querySelector('.os-hud'), hudTag = root.querySelector('.os-hud__tag');
-  /* V6: the chapter counter under the year marker, "01 / 06" (the opening is chapter 0 and carries no number). */
-  var num = root.querySelector('[data-os-n]'), pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
-  var PHONE = W.matchMedia ? W.matchMedia('(max-width: 43.6875em)') : null;
+;
+/* our-story.js: the years on /our-story/, V2 "Golden Hour" (owner: STORY). Markup: pages/our-story.mjs; styles:
+   styles/components/our-story.css.
+   On wide screens with motion allowed, the years run sideways along the lamp-lit wall while the page scrolls down: the run
+   is given the height of its sideways travel, its screen sticks, and one transform per frame moves the panels (the wall
+   at a slower pace behind them, each painted year slower still, for depth). Native scrolling throughout: nothing here
+   captures the wheel. Without this script, under reduced motion, on phones (under 700 px) and on screens too short for a
+   panel, the years stay stacked. Links to a year (#y1910, #y2018, #y2021, #y2026, #y0420, #today) land on its panel. */
+(function () {
+  'use strict';
+  var d = document, W = window;
+  var run = d.querySelector('[data-os-run]');
+  if (!run || !W.requestAnimationFrame || !('IntersectionObserver' in W)) return;
+  var mq = function (q) { return W.matchMedia ? W.matchMedia(q) : null; };
+  var RM = mq('(prefers-reduced-motion: reduce)'), WIDE = mq('(min-width: 43.75em)'), FINE = mq('(hover: hover) and (pointer: fine)');
+  var pin = run.querySelector('.os-run__pin'), track = run.querySelector('[data-os-track]');
+  if (!pin || !track) return;
+  var wall = run.querySelector('.os-run__wall'), glow = run.querySelector('.os-run__glow');
+  var panels = Array.prototype.slice.call(track.querySelectorAll('.os-pn'));
+  var nums = panels.map(function (p) { return p.querySelector('.os-pn__num'); });
+  var marks = Array.prototype.slice.call(run.querySelectorAll('[data-os-mark]'));
+  var fill = run.querySelector('.os-rail__fill'), now = run.querySelector('[data-os-now]');
+  var WALL = 0.42, NUM = 0.14;
+  var live = false, top = 0, max = 0, vw = 1, ticking = false, near = false, cur = -1, centers = [], stops = [];
 
-  var scrollY = function () { return W.pageYOffset || d.documentElement.scrollTop || 0; };
+  var sy = function () { return W.pageYOffset || d.documentElement.scrollTop || 0; };
+  var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  var wants = function () { return !!(WIDE && WIDE.matches) && !(RM && RM.matches); };
 
-  /* A chapter takes over the year marker when its picture reaches the marker, so the marker never sits in the colours
-     of the chapter going away. That moment follows each chapter's change (the keyframes in our-story.css): a wipe rises
-     from the bottom, the sweep comes in from the right, the iris opens from its centre and a crossfade turns halfway.
-     Without scroll-driven animations every chapter simply slides up, like a wipe. */
-  function coverAt(k) {
-    var c = chs[k], top = tops[k], vw = W.innerWidth || d.documentElement.clientWidth || 1, p;
-    if (!hudBox || !hudTag) return top - vh * 0.5;
-    var hb = hudBox.getBoundingClientRect(), tb = hudTag.getBoundingClientRect();
-    var hx = tb.left + tb.width / 2, hy = tb.top - hb.top + tb.height / 2;
-    if (!SD || c.classList.contains('os-ch--wipe')) return top - hy;
-    if (c.classList.contains('os-ch--sweep')) p = 1 - hx / vw;
-    else if (c.classList.contains('os-ch--iris')) {
-      var ph = !!(PHONE && PHONE.matches), cx = vw * (ph ? 0.5 : 0.67), cy = vh * (ph ? 0.36 : 0.5);
-      p = Math.sqrt((hx - cx) * (hx - cx) + (hy - cy) * (hy - cy)) / (Math.max(vw, vh) * (ph ? 0.72 : 0.78));
-    } else p = 0.5;
-    return top - vh + vh * Math.max(0, Math.min(1, p));
+  function off() {
+    live = false; cur = -1;
+    run.classList.remove('is-live');
+    run.style.height = '';
+    track.style.transform = '';
+    if (wall) { wall.style.transform = ''; wall.style.width = ''; }
+    nums.forEach(function (n) { if (n) n.style.transform = ''; });
+    panels.forEach(function (p) { p.classList.remove('is-on'); });
+  }
+
+  /* Every panel must fit the sticky screen with room for the header and the rail; if one does not (a short screen, a
+     long translation), the story stays stacked rather than cut. */
+  function fits() {
+    var cs = W.getComputedStyle(track);
+    var room = pin.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    for (var i = 0; i < panels.length; i++) if (panels[i].offsetHeight > room + 1) return false;
+    return room > 200;
   }
 
   function measure() {
-    var y = scrollY(), r = root.getBoundingClientRect();
-    vh = W.innerHeight || d.documentElement.clientHeight || 1;
-    rootTop = r.top + y;
-    span = Math.max(1, r.height - vh);
-    tops = chs.map(function (c) { return c.getBoundingClientRect().top + y; });
-    sw = chs.map(function (c, k) { return k ? coverAt(k) : -Infinity; });
-    /* On phones the drawings, the medallion and the numeral take the room left above the text, so each chapter
-       carries the height of its tallest text block; a chapter with too little room left keeps only its text. */
-    var hdr = d.querySelector('.hdr'), hh = hdr ? hdr.offsetHeight : 64;
-    chs.forEach(function (c) {
-      var h = 0;
-      each(c.querySelectorAll('.os-beat__in'), function (b) { h = Math.max(h, b.offsetHeight); });
-      c.style.setProperty('--os-txt', h + 'px');
-      c.classList.toggle('is-tight', vh - hh - 164 - h < 100);
-    });
-    swapTops = swaps.map(function (s) { return s.getBoundingClientRect().top + y; });
-    ticks.forEach(function (t) {
-      var k = +t.getAttribute('data-os-tick');
-      var at = sw[k] == null ? 0 : (sw[k] - rootTop) / span;
-      t.style.top = (Math.max(0, Math.min(1, at)) * 100).toFixed(2) + '%';
+    vw = d.documentElement.clientWidth || W.innerWidth || 1;
+    var vh = pin.clientHeight || W.innerHeight || 1;
+    max = Math.max(0, track.scrollWidth - vw);
+    run.style.height = Math.round(max + vh) + 'px';
+    top = run.getBoundingClientRect().top + sy();
+    centers = panels.map(function (p) { return p.offsetLeft + p.offsetWidth / 2; });
+    stops = centers.map(function (c) { return clamp(c - vw / 2, 0, max); });
+    if (wall) wall.style.width = Math.ceil(vw + max * WALL + 4) + 'px';
+    marks.forEach(function (m) {
+      var k = +m.getAttribute('data-os-mark');
+      m.style.left = (max ? stops[k] / max * 100 : 0).toFixed(3) + '%';
     });
   }
 
-  /* The year rolls: the old value lifts away, the new one rises in. */
-  function setYear(v) {
-    if (!yr || !v || yr.getAttribute('data-v') === v) return;
-    yr.setAttribute('data-v', v);
-    W.clearTimeout(rollT);
-    if (!yr.textContent) { yr.textContent = v; return; }
-    yr.classList.add('is-out');
-    rollT = W.setTimeout(function () {
-      yr.textContent = v;
-      yr.classList.remove('is-out');
-      yr.classList.add('is-pre');
-      void yr.offsetWidth;
-      yr.classList.remove('is-pre');
-    }, 170);
-  }
-
-  function setChapter(k) {
+  function setPanel(k) {
     cur = k;
-    var c = chs[k];
-    root.setAttribute('data-k', String(k));
-    root.setAttribute('data-tone', c.getAttribute('data-tone') || 'dark');
-    setYear(c.getAttribute('data-yr') || '');
-    if (num) num.textContent = k ? pad2(k) + ' / ' + pad2(chs.length - 1) : '';
-    chs.forEach(function (x, i) { x.classList.toggle('is-on', i === k); });
-    ticks.forEach(function (t) { t.classList.toggle('is-on', +t.getAttribute('data-os-tick') <= k); });
+    panels.forEach(function (p, i) { p.classList.toggle('is-on', i === k); });
+    var label = -1;
+    marks.forEach(function (m) {
+      var i = +m.getAttribute('data-os-mark');
+      m.classList.toggle('is-on', i <= k);
+      if (i <= k && m.classList.contains('os-rail__mark--y')) label = i;
+    });
+    marks.forEach(function (m) { m.classList.toggle('is-cur', +m.getAttribute('data-os-mark') === label); });
+    if (now) now.textContent = panels[k].getAttribute('data-yr') || '';
   }
 
   function update() {
     ticking = false;
-    var y = scrollY(), k = 0, i;
-    for (i = 0; i < sw.length; i++) if (sw[i] <= y) k = i;
-    if (k !== cur) setChapter(k);
-    for (i = 0; i < swaps.length; i++) {
-      var ch = swaps[i].closest('[data-os-ch]');
-      if (ch) ch.classList.toggle('is-b', swapTops[i] - vh * 0.6 <= y);
+    if (!live) return;
+    var x = clamp(sy() - top, 0, max), p = max ? x / max : 0;
+    track.style.transform = 'translate3d(' + (-x).toFixed(1) + 'px,0,0)';
+    if (wall) wall.style.transform = 'translate3d(' + (-x * WALL).toFixed(1) + 'px,0,0)';
+    if (fill) fill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    var k = 0, best = Infinity;
+    for (var i = 0; i < centers.length; i++) {
+      var dx = centers[i] - x - vw / 2, ad = dx < 0 ? -dx : dx;
+      if (ad < best) { best = ad; k = i; }
+      if (nums[i] && ad < vw * 1.6) nums[i].style.transform = 'translate3d(' + (dx * NUM).toFixed(1) + 'px,0,0)';
     }
-    if (!SD) root.style.setProperty('--os-pr', Math.max(0, Math.min(1, (y - rootTop) / span)).toFixed(4));
+    if (k !== cur) setPanel(k);
   }
-  function onScroll() { if (near && !ticking) { ticking = true; W.requestAnimationFrame(update); } }
-  function onResize() { measure(); ticking = false; onScroll(); }
+  function onScroll() { if (live && near && !ticking) { ticking = true; W.requestAnimationFrame(update); } }
 
-  /* Only while the story is on screen. */
-  new IntersectionObserver(function (es) { near = es[0].isIntersecting; if (near) onScroll(); }, { rootMargin: '200px 0px' }).observe(root);
+  /* a screen found too short stays stacked until the window itself changes size (switching back and forth would
+     otherwise feed the ResizeObserver below) */
+  var failed = '';
+  function decide() {
+    if (!wants()) { if (live) off(); return; }
+    var size = W.innerWidth + 'x' + W.innerHeight;
+    if (!live && failed === size) return;
+    if (!live) { run.classList.add('is-live'); live = true; }
+    if (!fits()) { failed = size; off(); return; }
+    failed = '';
+    measure();
+    ticking = false;
+    update();
+  }
+  var rz = 0;
+  function onResize() { W.cancelAnimationFrame(rz); rz = W.requestAnimationFrame(decide); }
 
-  /* Browsers without scroll-driven animations: a beat is shown while it holds a line three quarters down the screen,
-     from just before its text arrives until it has risen a quarter of a screen past its resting place. The observed box
-     is the beat itself, which never moves on its own, so showing and hiding cannot feed back into the observer.
-     The closing beats stay once shown. */
-  if (!SD) {
-    root.classList.add('os--io');
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        var b = e.target;
-        if (e.isIntersecting) b.classList.add('is-in');
-        else if (!b.classList.contains('os-beat--stay')) b.classList.remove('is-in');
-      });
-    }, { rootMargin: '-75% 0px -25% 0px' });
-    each(root.querySelectorAll('.os-beat'), function (el) { io.observe(el); });
+  /* links to a year: scroll to the point where its panel is centred */
+  function go(id, smooth) {
+    var el = id ? d.getElementById(id) : null;
+    var pnl = el && el.closest ? el.closest('.os-pn') : null;
+    var i = panels.indexOf(pnl);
+    if (!live || i < 0) return false;
+    pin.scrollTop = 0; pin.scrollLeft = 0;
+    W.scrollTo({ top: Math.round(top + stops[i]), behavior: smooth && !(RM && RM.matches) ? 'smooth' : 'auto' });
+    return true;
+  }
+  /* the screen is clipped, never scrolled: an anchor jump or a focus move inside it must not shift it (overflow:clip does
+     this where supported; this puts it back where it is not) */
+  pin.addEventListener('scroll', function () { if (pin.scrollTop || pin.scrollLeft) { pin.scrollTop = 0; pin.scrollLeft = 0; } }, { passive: true });
+  W.addEventListener('click', function (e) {
+    if (!live || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href*="#"]') : null;
+    if (!a) return;
+    var u; try { u = new URL(a.href, W.location.href); } catch (x) { return; }
+    if (u.pathname !== W.location.pathname || u.search !== W.location.search || !u.hash) return;
+    if (go(decodeURIComponent(u.hash.slice(1)), true)) {
+      e.preventDefault(); e.stopPropagation();
+      if (W.history && W.history.replaceState) W.history.replaceState(null, '', u.hash);
+    }
+  }, true);
+  W.addEventListener('hashchange', function () { go(decodeURIComponent(W.location.hash.slice(1)), false); });
+
+  /* the pointer's warm light, on screens with a fine pointer */
+  if (glow && FINE && FINE.matches) {
+    var gx = 0, gy = 0, gq = false;
+    var paint = function () { gq = false; glow.style.transform = 'translate3d(' + gx + 'px,' + gy + 'px,0)'; };
+    pin.addEventListener('pointermove', function (e) {
+      if (!live) return;
+      var r = pin.getBoundingClientRect(); gx = Math.round(e.clientX - r.left); gy = Math.round(e.clientY - r.top);
+      pin.classList.add('is-lit');
+      if (!gq) { gq = true; W.requestAnimationFrame(paint); }
+    }, { passive: true });
+    pin.addEventListener('pointerleave', function () { pin.classList.remove('is-lit'); });
   }
 
-  root.classList.add('is-live');
-  measure();
-  update();
+  /* panels sideways are off screen to the right, where lazy pictures would wait: fetch them once the run is close */
+  new IntersectionObserver(function (es, o) {
+    if (!es[0].isIntersecting) return;
+    Array.prototype.forEach.call(track.querySelectorAll('img[loading="lazy"]'), function (im) { im.loading = 'eager'; });
+    o.disconnect();
+  }, { rootMargin: '800px 0px' }).observe(run);
+  new IntersectionObserver(function (es) { near = es[0].isIntersecting; if (near) onScroll(); }, { rootMargin: '200px 0px' }).observe(run);
+
+  decide();
   W.addEventListener('scroll', onScroll, { passive: true });
   W.addEventListener('resize', onResize);
-  W.addEventListener('load', onResize);
-  if (d.fonts && d.fonts.ready) d.fonts.ready.then(onResize).catch(function () {});
-  if ('ResizeObserver' in W) new ResizeObserver(function () { onResize(); }).observe(root);
+  W.addEventListener('load', function () { decide(); if (W.location.hash) go(decodeURIComponent(W.location.hash.slice(1)), false); });
+  [RM, WIDE].forEach(function (m) { if (m && m.addEventListener) m.addEventListener('change', decide); });
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(decide).catch(function () {});
+  if ('ResizeObserver' in W) new ResizeObserver(onResize).observe(track);
 })();
 
 ;
-/* pages-shop.js: the category bar above the live menu (components/menu.mjs). Owner: SHOP.
-   - the picker (below 1100 px) closes on a tap outside it, on Escape (focus back on its button), and when the
-     window grows wide enough for the one-row bar
-   - the bar is marked .is-stuck while it floats over the menu, for a slightly stronger glass and shadow
+/* pages-shop.js: the category rail above the live menu (components/menu.mjs). Owner: SHOP (V2 Golden Hour).
+   - the picker (below 1280 px) closes on a tap outside it, on Escape (focus back on its button), and when the
+     window grows wide enough for the one-row rail
+   - the rail is marked .is-stuck while it floats over the menu (a sentinel just before it has scrolled under the
+     header), for a stronger gold edge and shadow
    Nothing here hides content; with scripts off the picker still opens and closes on its own (<details>). */
 (function () {
   var d = document, W = window;
@@ -1140,15 +651,16 @@
       if (e.key !== 'Escape' || !pick.open) return;
       pick.open = false; var s = pick.querySelector('summary'); if (s) s.focus();
     });
-    var wide = W.matchMedia('(min-width: 68.75em)');
+    var wide = W.matchMedia('(min-width: 80em)');
     var shut = function () { if (wide.matches) pick.open = false; };
     if (wide.addEventListener) wide.addEventListener('change', shut); else if (wide.addListener) wide.addListener(shut);
   }
-  var sec = bar.parentElement, tick = false;
+  var mark = d.querySelector('[data-sp-sentinel]'), tick = false;
   function stuck() {
     tick = false;
-    var pad = parseFloat(getComputedStyle(sec).paddingTop) || 0;
-    bar.classList.toggle('is-stuck', bar.getBoundingClientRect().top - sec.getBoundingClientRect().top > pad + 2);
+    if (!mark) return;
+    var top = parseFloat(getComputedStyle(bar).top) || 0;
+    bar.classList.toggle('is-stuck', mark.getBoundingClientRect().top < top - 1 && bar.getBoundingClientRect().bottom > 0);
   }
   W.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(stuck); } }, { passive: true });
   W.addEventListener('resize', stuck);
@@ -1157,29 +669,32 @@
 
 ;
 /* pages-visit-learn.js: Visit, Contact, Consumer Ed, First Visit, FAQ and 404 (markup: src/pages/visit.mjs; classes vl-*).
+   V2 "Golden Hour" (owner VISIT).
    1. FAQ: an answer opens and closes with a short height animation. Without this file, and under reduced motion,
       the browser's own details/summary opens it at once; every answer is reachable either way.
-   2. First Visit: hover, focus, a click or the arrow keys light a step, and the rail fills to it. When the steps are
+   2. First Visit: hover, focus, a click or the arrow keys light a step, and the route fills to it. When the steps are
       first seen they light 1 to 5 once (done in under 4 s) and stop; any hover, focus, touch or click ends that at once.
       No play-through under reduced motion.
    3. Consumer Ed and the FAQ: the "On this page" list and the group index mark the part being read.
-   4. A soft light follows the pointer across the cards (fine pointers only, not under reduced motion).
-   Nothing here hides content: without it every card, step and answer is on the page. */
+   4. Visit, the field guide: a tap or focus on a line of the list lights its mark on the photo (hover does it in CSS).
+   5. Contact: if no other script has taken the form's submit, open the email app with the message (a fallback only).
+   Nothing here hides content: without it every card, step, answer and link is on the page. */
 (function () {
   'use strict';
   var d = document, W = window;
   var mm = function (q) { return W.matchMedia ? W.matchMedia(q) : { matches: false }; };
-  var RM = mm('(prefers-reduced-motion: reduce)'), FINE = mm('(hover: hover) and (pointer: fine)');
+  var RM = mm('(prefers-reduced-motion: reduce)');
   var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
   var IO = 'IntersectionObserver' in W;
   var EASE = 'cubic-bezier(.16,1,.3,1)';
 
   /* ---------- 1. FAQ accordion */
-  $$('.vl-faq details.faq__item').forEach(function (dt) {
-    var sum = dt.querySelector('summary'), panel = dt.querySelector('.faq__a'), anim = null;
+  $$('.vl-faq details').forEach(function (dt) {
+    var sum = dt.querySelector('summary'), panel = sum && sum.nextElementSibling, anim = null;
     if (!sum || !panel || typeof panel.animate !== 'function') return;
     sum.addEventListener('click', function (e) {
-      if (RM.matches) return;
+      // if the shared accordion script already animates it, leave it to that
+      if (RM.matches || e.defaultPrevented) return;
       e.preventDefault();
       var from = dt.open ? panel.getBoundingClientRect().height : 0;
       var closing = dt.open && !dt.classList.contains('is-closing');
@@ -1198,24 +713,24 @@
     });
   });
 
-  /* ---------- 2. First Visit steps */
-  $$('[data-vl-steps]').forEach(function (list) {
-    var items = $$('.vl-step', list), cur = -1, timer = 0, done = false;
-    if (!items.length) return;
+  /* ---------- 2. First Visit steps: the route fills from the first node to the lit one */
+  $$('[data-vl-steps]').forEach(function (wrap) {
+    var items = $$('.vl-step', wrap), cur = -1, timer = 0, done = false, n = items.length;
+    if (!n) return;
     function light(i) {
       if (i === cur) return;
       cur = i;
-      list.classList.add('has-on');
+      wrap.classList.add('has-on');
       items.forEach(function (li, j) {
         li.classList.toggle('is-on', j === i);
         li.classList.toggle('is-past', j < i);
         var b = li.querySelector('.vl-step__btn');
         if (b) { if (j === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }
       });
-      list.style.setProperty('--vl-p', ((i + 1) / items.length * 100).toFixed(2) + '%');
+      wrap.style.setProperty('--vl-p', (n > 1 ? i / (n - 1) * 100 : 100).toFixed(2) + '%');
     }
     function stop() { done = true; if (timer) { clearTimeout(timer); timer = 0; } }
-    function play(i) { light(i); timer = i < items.length - 1 ? setTimeout(function () { play(i + 1); }, 760) : 0; }
+    function play(i) { light(i); timer = i < n - 1 ? setTimeout(function () { play(i + 1); }, 760) : 0; }
     items.forEach(function (li, i) {
       var h = li.querySelector('h3');
       if (h && !h.querySelector('.vl-step__btn')) {
@@ -1227,23 +742,23 @@
         b.addEventListener('focus', function () { stop(); light(i); });
         b.addEventListener('click', function () { stop(); light(i); });
         b.addEventListener('keydown', function (e) {
-          var k = e.key, n = (k === 'ArrowRight' || k === 'ArrowDown') ? 1 : (k === 'ArrowLeft' || k === 'ArrowUp') ? -1 : 0;
-          if (!n) return;
+          var k = e.key, step = (k === 'ArrowRight' || k === 'ArrowDown') ? 1 : (k === 'ArrowLeft' || k === 'ArrowUp') ? -1 : 0;
+          if (!step) return;
           e.preventDefault();
-          var t = items[(i + n + items.length) % items.length].querySelector('.vl-step__btn');
+          var t = items[(i + step + n) % n].querySelector('.vl-step__btn');
           if (t) t.focus();
         });
       }
       li.addEventListener('pointerenter', function (e) { if (e.pointerType === 'touch') return; stop(); light(i); });
     });
     // a touch (or any press) anywhere on the steps ends the play-through too
-    list.addEventListener('pointerdown', stop, { passive: true });
-    list.classList.add('is-live');
+    wrap.addEventListener('pointerdown', stop, { passive: true });
+    wrap.classList.add('is-live');
     if (RM.matches || !IO) return;
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (!e.isIntersecting) return; io.disconnect(); if (!done) { done = true; play(0); } });
     }, { threshold: 0.4 });
-    io.observe(list);
+    io.observe(wrap);
   });
 
   /* ---------- 3. mark the part being read: Consumer Ed's "On this page", the FAQ's group index */
@@ -1266,400 +781,132 @@
     }
     function ask() { if (!raf) raf = W.requestAnimationFrame(update); }
     W.addEventListener('scroll', ask, { passive: true });
-    W.addEventListener('resize', ask);
+    W.addEventListener('resize', ask, { passive: true });
     update();
   }
   spy(d.querySelector('.vl-toc'));
   spy(d.querySelector('.vl-faq__index'));
 
-  /* ---------- 4. the pointer light on cards */
-  if (FINE.matches && !RM.matches) $$('.vl-glow').forEach(function (el) {
-    var raf = 0, x = 0, y = 0;
-    function apply() { raf = 0; el.style.setProperty('--vl-x', x + 'px'); el.style.setProperty('--vl-y', y + 'px'); }
-    el.addEventListener('pointermove', function (e) {
-      if (e.pointerType === 'touch') return;
-      var r = el.getBoundingClientRect();
-      x = Math.round(e.clientX - r.left); y = Math.round(e.clientY - r.top);
-      if (!raf) raf = W.requestAnimationFrame(apply);
+  /* ---------- 4. the field guide: a tap on a line lights its mark (touch has no hover) */
+  $$('.vl-guide__grid').forEach(function (g) {
+    var lines = $$('.vl-gi', g), marks = $$('.vl-mark', g);
+    function on(k) {
+      lines.forEach(function (l) { l.classList.toggle('is-on', l.getAttribute('data-k') === k); });
+      marks.forEach(function (m) { m.classList.toggle('is-on', m.getAttribute('data-k') === k); });
+    }
+    lines.forEach(function (l) {
+      l.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' || e.pointerType === 'pen') on(l.getAttribute('data-k')); }, { passive: true });
+    });
+  });
+
+  /* ---------- 5. the contact form: only if the shared script did not handle the submit */
+  $$('form[data-mailto]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      var name = f.elements.name, mail = f.elements.email, msg = f.elements.message, err = f.querySelector('[data-form-err]');
+      var nv = name ? name.value.trim() : '', mv = mail ? mail.value.trim() : '', tv = msg ? msg.value.trim() : '';
+      var ok = nv && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mv) && tv;
+      if (!ok) { if (err) err.hidden = false; var first = !nv ? name : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mv) ? mail : msg; if (first) first.focus(); return; }
+      if (err) err.hidden = true;
+      W.location.href = 'mailto:' + f.getAttribute('data-mailto') + '?subject=' + encodeURIComponent('Message from ' + nv) + '&body=' + encodeURIComponent(tv + '\n\n' + nv + ' <' + mv + '>');
     });
   });
 })();
 
 ;
-/* pickup-steps.js: the order-ahead steps (V6, owner HOME-2).
-   Home ([data-ps="steps"]): the steps scroll past a pinned photo of the counter. The step nearest the middle of the
-   screen (lower on phones, under the pinned photo) is lit and the camera moves with it: wide, then the order screens,
-   then in to the Pick-up here sign. A gold line fills as you go. A click, a tap or a key on a step brings it to the
-   middle. Order Ahead: the line over the step cards draws in once, and the counter photo drifts a little with the scroll.
-   Without this file every step and the photo are on the page; under reduced motion nothing pins and nothing moves. */
+/* pickup-steps.js (V2 Golden Hour, owner HOME-B): the home "Order ahead" scene ([data-pk]).
+   The step plate crossing the middle band of the screen is lit, and the counter photo ([data-pk-cam]) gets that step's
+   number: CSS moves the pool of lamp light (and, with motion allowed, the camera) to what the step is about, and the
+   chip on the photo names it. A mouse over a plate lights it too. Without this file every plate looks the same and the
+   whole photo shows. */
 (function () {
   'use strict';
   var d = document, W = window;
-  var none = { matches: false };
-  var mm = function (q) { return W.matchMedia ? W.matchMedia(q) : none; };
-  var RM = mm('(prefers-reduced-motion: reduce)'), NARROW = mm('(max-width: 899px)');
-  var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
-  var IO = 'IntersectionObserver' in W;
-  var now = function () { return W.performance && performance.now ? performance.now() : Date.now(); };
-
-  /* ---------- home: the scene */
-  $$('[data-ps="steps"]').forEach(function (root) {
-    var steps = $$('.hm-step', root), cam = root.querySelector('[data-ps-cam]'), stage = root.querySelector('.hm-steps__stage');
-    if (steps.length < 2 || !cam || RM.matches) return;
-    var chip = root.querySelector('.hm-cam__chip'), chipN = root.querySelector('[data-ps-chip-n]'), chipT = root.querySelector('[data-ps-chip-t]');
-    var btns = steps.map(function (li) {
-      var h = li.querySelector('.hm-step__h'), b = d.createElement('button');
-      b.type = 'button'; b.className = 'hm-step__btn';
-      if (h) { b.textContent = h.textContent; h.textContent = ''; h.appendChild(b); } else li.appendChild(b);
-      return b;
-    });
-    var cur = -1, holdTo = 0, raf = 0, on = !IO;
-
-    function select(i, quiet) {
-      if (i === cur || i < 0 || i >= steps.length) return;
+  if (!('IntersectionObserver' in W)) return;
+  Array.prototype.forEach.call(d.querySelectorAll('[data-pk]'), function (root) {
+    var cam = root.querySelector('[data-pk-cam]');
+    var steps = Array.prototype.slice.call(root.querySelectorAll('[data-pk-step]'));
+    var chipN = root.querySelector('[data-pk-chip-n]'), chipT = root.querySelector('[data-pk-chip-t]');
+    if (!cam || !steps.length) return;
+    var cur = -1;
+    function set(i) {
+      if (i < 0 || i === cur) return;
       cur = i;
-      steps.forEach(function (li, k) { li.classList.toggle('is-active', k === i); li.classList.toggle('is-done', k < i); });
-      btns.forEach(function (b, k) { if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
-      cam.setAttribute('data-step', String(i + 1));
-      if (chipN) chipN.textContent = (i < 9 ? '0' : '') + (i + 1);
-      if (chipT) chipT.textContent = btns[i].textContent;
-      if (chip && !quiet) { chip.classList.remove('is-swap'); void chip.offsetWidth; chip.classList.add('is-swap'); }
+      steps.forEach(function (s, k) { s.classList.toggle('is-on', k === i); });
+      cam.setAttribute('data-step', String(i));
+      if (chipN) chipN.textContent = ('0' + (i + 1)).slice(-2);
+      if (chipT) { var h = steps[i].querySelector('.pk-step__h'); if (h) chipT.textContent = h.textContent; }
     }
-    // the line the steps are measured against: the middle of the screen, or lower on phones (below the pinned photo)
-    function line() { return W.innerHeight * (NARROW.matches ? 0.68 : 0.5); }
-    var list = root.querySelector('.hm-steps__list'), nums = steps.map(function (li) { return li.querySelector('.hm-step__n') || li; }), ends = '';
-    function measure() {
-      raf = 0;
-      // each dot sits level with its number: the gold line runs from the first dot to the last and fills up to the
-      // measuring line; a step is lit once its number has reached that line (the first one until then)
-      var y = line(), lr = list.getBoundingClientRect(), best = 0;
-      var cs = nums.map(function (n) { var r = n.getBoundingClientRect(); return r.top + r.height / 2; });
-      var a = cs[0], z = cs[cs.length - 1], e = (a - lr.top).toFixed(1) + '|' + (lr.bottom - z).toFixed(1);
-      if (e !== ends) { ends = e; e = e.split('|'); list.style.setProperty('--t0', e[0] + 'px'); list.style.setProperty('--t1', e[1] + 'px'); }
-      cs.forEach(function (c, k) { if (c <= y + 1) best = k; });
-      root.style.setProperty('--hm-fill', Math.max(0, Math.min(1, (y - a) / Math.max(1, z - a))).toFixed(3));
-      var rr = root.getBoundingClientRect(), vh = W.innerHeight || 1;
-      root.style.setProperty('--hm-push', Math.max(0, Math.min(1, (vh - rr.top) / (rr.height + vh))).toFixed(3));
-      if (stage) {
-        if (NARROW.matches) { var st = stage.getBoundingClientRect(), top = parseFloat(W.getComputedStyle(stage).top) || 0; stage.classList.toggle('is-stuck', st.top <= top + 1 && rr.bottom > st.bottom + 2); }
-        else stage.classList.remove('is-stuck');
-      }
-      if (now() < holdTo) return;
-      select(best);
-    }
-    function req() { if (on && !raf) raf = requestAnimationFrame(measure); }
-    // bring a step to the line; light it at once and let the scroll catch up
-    function go(i) {
-      select(i); holdTo = now() + 900;
-      var r = steps[i].getBoundingClientRect(), dy = r.top + r.height / 2 - line();
-      if (Math.abs(dy) > 4) W.scrollTo({ top: W.scrollY + dy, behavior: 'smooth' });
-    }
-
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) set(steps.indexOf(e.target)); });
+    }, { rootMargin: '-44% 0px -44% 0px' });
+    steps.forEach(function (s, k) {
+      io.observe(s);
+      s.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') set(k); });
+    });
     root.classList.add('is-live');
-    select(0, true);
-    steps.forEach(function (li, i) { li.addEventListener('click', function () { go(i); }); });
-    btns.forEach(function (b, i) {
-      b.addEventListener('focus', function () { var kb = false; try { kb = b.matches(':focus-visible'); } catch (e) { kb = true; } if (kb) go(i); });
-    });
-    list.addEventListener('keydown', function (e) {
-      var k = e.key, i = btns.indexOf(d.activeElement), to = -1;
-      if (i < 0) return;
-      if (k === 'ArrowDown' || k === 'ArrowRight') to = Math.min(btns.length - 1, i + 1);
-      else if (k === 'ArrowUp' || k === 'ArrowLeft') to = Math.max(0, i - 1);
-      else if (k === 'Home') to = 0;
-      else if (k === 'End') to = btns.length - 1;
-      if (to < 0 || to === i) return;
-      e.preventDefault(); btns[to].focus(); go(to);
-    });
-
-    if (IO) new IntersectionObserver(function (es) { on = es[es.length - 1].isIntersecting; req(); }, { rootMargin: '200px 0px' }).observe(root);
-    W.addEventListener('scroll', req, { passive: true });
-    W.addEventListener('resize', req);
-    req();
-  });
-
-  /* ---------- Order Ahead: the line over the step cards draws in once */
-  $$('[data-ps="cards"]').forEach(function (ol) {
-    if (!IO || RM.matches) { ol.classList.add('is-on'); return; }
-    var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { ol.classList.add('is-on'); io.disconnect(); } }, { threshold: 0.3 });
-    io.observe(ol);
-  });
-
-  /* ---------- Order Ahead: the counter photo drifts with the scroll (4% of its height at most) */
-  $$('[data-ps="drift"]').forEach(function (fr) {
-    if (RM.matches) return;
-    var mv = fr.querySelector('.hm-cam__move'), on = !IO, raf = 0;
-    if (!mv) return;
-    function upd() {
-      raf = 0; var r = fr.getBoundingClientRect(), vh = W.innerHeight || 1;
-      var p = (r.top + r.height / 2 - vh / 2) / (vh / 2 + r.height / 2);
-      p = Math.max(-1, Math.min(1, p));
-      mv.style.setProperty('--ps-dy', (-p * r.height * 0.04).toFixed(1) + 'px');
-    }
-    function req() { if (on && !raf) raf = requestAnimationFrame(upd); }
-    if (IO) new IntersectionObserver(function (es) { on = es[0].isIntersecting; req(); }, { rootMargin: '120px 0px' }).observe(fr);
-    W.addEventListener('scroll', req, { passive: true });
-    W.addEventListener('resize', req);
-    req();
+    set(0);
   });
 })();
 
 ;
-/* reviews-carousel.js: the home "What reviewers mention" depth carousel (markup: components/reviews-carousel.mjs).
-   Progressive: without this file the cards are a plain readable stack. It measures the cards, adds .is-ready and
-   lays them on a 3D rail: the front card flat, the others receding to the right, darker and softer with distance.
-   Drag or swipe, the arrows, the dots, ArrowLeft/ArrowRight, a click on a card behind, or a sideways trackpad swipe
-   move it. Vertical page scrolling is never captured. No autoplay; under reduced motion every change is instant.
-   The only animation loop runs during a move (about 650 ms) and stops when it lands. */
+/* reviews-carousel.js (V2 Golden Hour, owner HOME-B): the drifting cards of what reviewers mention ([data-rv-marq]).
+   With motion allowed it copies the cards once (the copies are hidden from assistive tech and cannot take focus), so
+   one row can drift left in a seamless CSS loop at about 40 px a second. The row stops under the pointer and while
+   anything in it has focus (CSS), holds while a finger is on it and for a moment after, stops while off screen, and the
+   Pause button (shown only while it moves) stops it for good. Under reduced motion the copies go and the grid stays. */
 (function () {
   'use strict';
   var d = document, W = window;
-  var roots = d.querySelectorAll('[data-dc]');
-  if (!roots.length || typeof W.requestAnimationFrame !== 'function') return;
   var RM = W.matchMedia ? W.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  var PERSPECTIVE = 1400; // keep in step with .dc.is-ready .dc__stage in reviews-carousel.css
-  var DURATION = 650;
-
-  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-  function mod(v, m) { return ((v % m) + m) % m; }
-
-  /* the site's --ease, cubic-bezier(.16,1,.3,1), as a function of time */
-  var ease = (function (x1, y1, x2, y2) {
-    function f(t, p1, p2) { return (((1 - 3 * p2 + 3 * p1) * t + (3 * p2 - 6 * p1)) * t + 3 * p1) * t; }
-    function df(t, p1, p2) { return 3 * (1 - 3 * p2 + 3 * p1) * t * t + 2 * (3 * p2 - 6 * p1) * t + 3 * p1; }
-    return function (x) {
-      if (x <= 0) return 0;
-      if (x >= 1) return 1;
-      var t = x, i, e, s;
-      for (i = 0; i < 8; i++) {
-        e = f(t, x1, x2) - x; s = df(t, x1, x2);
-        if (Math.abs(e) < 1e-6 || Math.abs(s) < 1e-6) break;
-        t -= e / s;
+  Array.prototype.forEach.call(d.querySelectorAll('[data-rv-marq]'), function (root) {
+    var track = root.querySelector('[data-rv-track]'), btn = root.querySelector('[data-rv-pause]');
+    if (!track) return;
+    var clones = [], t = 0;
+    function build() {
+      if (RM.matches) {
+        clones.forEach(function (c) { c.remove(); });
+        clones = [];
+        root.classList.remove('is-live');
+        if (btn) btn.hidden = true;
+        return;
       }
-      if (!(t >= 0 && t <= 1) || Math.abs(f(t, x1, x2) - x) > 1e-4) {
-        var lo = 0, hi = 1; t = x;
-        for (i = 0; i < 40; i++) { e = f(t, x1, x2); if (Math.abs(e - x) < 1e-6) break; if (e < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+      if (!clones.length) {
+        Array.prototype.slice.call(track.children).forEach(function (li) {
+          var c = li.cloneNode(true);
+          c.setAttribute('aria-hidden', 'true');
+          c.setAttribute('inert', '');
+          c.classList.add('rv-card--copy');
+          clones.push(c);
+        });
+        clones.forEach(function (c) { track.appendChild(c); });
       }
-      return f(t, y1, y2);
-    };
-  })(0.16, 1, 0.3, 1);
-
-  Array.prototype.forEach.call(roots, function (root) {
-    var stage = root.querySelector('[data-dc-stage]');
-    var cards = Array.prototype.slice.call(root.querySelectorAll('[data-dc-card]'));
-    var n = cards.length;
-    if (!stage || n < 2) return;
-    var dots = Array.prototype.slice.call(root.querySelectorAll('[data-dc-dot]'));
-    var prevBtn = root.querySelector('[data-dc-prev]'), nextBtn = root.querySelector('[data-dc-next]');
-    var live = root.querySelector('[data-dc-live]');
-    var titles = cards.map(function (c) { var h = c.querySelector('h3'); return h ? h.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    var g = null;      // geometry for the current width
-    var pos = 0;       // place on the rail: card i is at the front when pos is i (mod n)
-    var active = 0;    // the card at, or on its way to, the front
-    var raf = 0, tw = null, drag = null, wheel = null, wheelT = 0, noClick = false, started = false, lastW = -1;
-
-    /* card width, where the front card sits, and a depth and spread that show the cards behind evenly */
-    function geometry() {
-      var w = stage.clientWidth;
-      if (!w) return false;
-      var narrow = w < 440, cw, peek, cx;
-      if (!narrow) { var room = clamp(w * 0.13, 56, 118); cw = Math.min(430, w - 2 * room); peek = Math.min(118, (w - cw) / 2 - 6); cx = w / 2; }
-      else { peek = clamp(w * 0.11, 24, 44); cw = w - peek - 6; cx = cw / 2 + 2; }
-      cw = Math.round(cw);
-      var left = Math.round(cx - cw / 2);
-      cx = left + cw / 2;
-      var T = clamp(peek / 6, 8, 20), r = T * Math.PI / 180, c = cw / 2, a = c * Math.cos(r), b = c * Math.sin(r);
-      var p2 = Math.max(12, peek - 4);
-      // the first card behind shows p2 / 2 past the front card's edge, the second p2
-      var D = clamp(((PERSPECTIVE + b) * c - a * PERSPECTIVE) / p2, 40, 340);
-      var S = (c + p2 / 2) * (PERSPECTIVE + D + b) / PERSPECTIVE - a;
-      g = { w: w, cw: cw, T: T, D: D, S: S };
-      root.classList.toggle('is-narrow', narrow);
-      root.style.setProperty('--dc-cw', cw + 'px');
-      root.style.setProperty('--dc-left', left + 'px');
-      root.style.setProperty('--dc-cx', cx + 'px');
-      return true;
+      root.classList.add('is-live');
+      var half = track.scrollWidth / 2;
+      track.style.setProperty('--rv-dur', Math.max(28, Math.round(half / 40)) + 's');
+      if (btn) btn.hidden = false;
     }
-    /* every card takes the height of the tallest at this width */
-    function fitHeight() {
-      root.style.removeProperty('--dc-h');
-      var h = 0;
-      cards.forEach(function (el) { h = Math.max(h, el.offsetHeight); });
-      if (h) root.style.setProperty('--dc-h', Math.ceil(h) + 'px');
-    }
-    function layout() {
-      if (!g) return;
-      var rm = RM.matches;
-      for (var i = 0; i < n; i++) {
-        var el = cards[i];
-        var k = mod(i - pos, n);
-        if (k >= n - 1) k -= n; // slots run from -1 (just left the front) to n - 1 (arriving at the back)
-        var back = k > 0 ? k : 0;
-        // the card leaving the front goes quickly, and out of focus, so two cards' copy never reads at once
-        var op = clamp(k < 0 ? 1 + k * 2.2 : (k > n - 2 ? n - 1 - k : 1), 0, 1);
-        if (op < 0.01) { // fully faded: parked, hidden, behind the front card, so it never pokes past the page edge
-          el.style.transform = 'none'; el.style.opacity = '0'; el.style.filter = ''; el.style.zIndex = '0';
-          el.style.visibility = 'hidden'; el.style.pointerEvents = 'none';
-          continue;
-        }
-        var bright = 1 - Math.min(back, 3) * 0.08;
-        var blur = rm ? 0 : (k < 0 ? Math.min(8, -k * 14) : Math.min(2.4, back * 1.1));
-        var fx = back > 0.001 ? 'brightness(' + bright.toFixed(3) + ')' : '';
-        if (blur > 0.05) fx += (fx ? ' ' : '') + 'blur(' + blur.toFixed(2) + 'px)';
-        el.style.transform = Math.abs(k) < 1e-4 ? 'none' : 'translate3d(' + (g.S * k).toFixed(2) + 'px,0,' + (-g.D * k).toFixed(2) + 'px) rotateY(' + (g.T * clamp(k, 0, 1)).toFixed(3) + 'deg)';
-        el.style.opacity = op < 0.999 ? op.toFixed(3) : '';
-        el.style.filter = fx;
-        el.style.zIndex = String(Math.round(100 - k * 10));
-        el.style.visibility = '';
-        el.style.pointerEvents = op < 0.3 ? 'none' : '';
-        el.style.setProperty('--dc-t', clamp(back * 0.12, 0, 0.4).toFixed(3));
-        el.style.setProperty('--dc-f', clamp(back, 0, 1).toFixed(3)); // copy fades behind; the counters stay, like index tabs
-      }
-    }
-    function setActive(i, say) {
-      var changed = i !== active;
-      active = i;
-      cards.forEach(function (el, j) {
-        var on = j === i;
-        el.classList.toggle('is-front', on);
-        el.classList.toggle('is-back', !on);
-        if (on) el.removeAttribute('aria-hidden'); else { el.setAttribute('aria-hidden', 'true'); el.classList.remove('is-new'); }
+    if (btn) btn.addEventListener('click', function () {
+      var p = !root.classList.contains('is-paused');
+      root.classList.toggle('is-paused', p);
+      btn.setAttribute('aria-pressed', p ? 'true' : 'false');
+    });
+    root.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') return;
+      clearTimeout(t);
+      root.classList.add('is-held');
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      root.addEventListener(ev, function (e) {
+        if (e.pointerType === 'mouse') return;
+        clearTimeout(t);
+        t = setTimeout(function () { root.classList.remove('is-held'); }, 2500);
       });
-      dots.forEach(function (b, j) { if (j === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
-      if (changed && say) {
-        cards[i].classList.remove('is-new'); void cards[i].offsetWidth; cards[i].classList.add('is-new');
-        if (live) live.textContent = (i + 1) + ' of ' + n + ': ' + titles[i];
-      }
-    }
-    function stop() { if (raf) W.cancelAnimationFrame(raf); raf = 0; tw = null; }
-    function settle() { pos = mod(Math.round(pos), n); layout(); root.classList.remove('is-moving'); }
-    function step(now) {
-      if (!tw) return;
-      if (!tw.t0) tw.t0 = now;
-      var t = clamp((now - tw.t0) / DURATION, 0, 1);
-      pos = tw.from + (tw.to - tw.from) * ease(t);
-      layout();
-      if (t < 1) raf = W.requestAnimationFrame(step);
-      else { raf = 0; tw = null; settle(); }
-    }
-    /* bring card `target` (any whole number, wrapped) to the front the short way round */
-    function go(target) {
-      if (!started) return;
-      var i = mod(Math.round(target), n);
-      var delta = mod(i - pos, n);
-      if (delta > n / 2) delta -= n;
-      setActive(i, true);
-      stop();
-      if (RM.matches || d.hidden || Math.abs(delta) < 1e-4) { pos += delta; settle(); return; }
-      tw = { from: pos, to: pos + delta, t0: 0 };
-      root.classList.add('is-moving');
-      raf = W.requestAnimationFrame(step);
-    }
-    function refresh() {
-      if (!geometry()) return;
-      fitHeight();
-      layout();
-    }
-    function start() {
-      if (started || !stage.clientWidth) return;
-      started = true;
-      root.classList.add('is-ready');
-      lastW = stage.clientWidth;
-      refresh();
-      setActive(0, false);
-      if (!root.hasAttribute('tabindex')) root.tabIndex = 0;
-    }
-
-    if (prevBtn) prevBtn.addEventListener('click', function () { go(active - 1); });
-    if (nextBtn) nextBtn.addEventListener('click', function () { go(active + 1); });
-    dots.forEach(function (b, j) { b.addEventListener('click', function () { go(j); }); });
-
-    root.addEventListener('keydown', function (e) {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      var by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!by || !started) return;
-      e.preventDefault();
-      var onDot = dots.indexOf(d.activeElement) > -1;
-      go(active + by);
-      if (onDot && dots[active]) dots[active].focus();
     });
-
-    /* a card behind comes forward when clicked (not at the end of a drag) */
-    stage.addEventListener('click', function (e) {
-      if (noClick) { noClick = false; return; }
-      var el = e.target && e.target.closest ? e.target.closest('[data-dc-card]') : null;
-      var i = cards.indexOf(el);
-      if (i > -1 && i !== active) go(i);
-    });
-
-    /* drag or swipe sideways; a mostly vertical gesture is left to the page */
-    function stepPx() { return Math.max(60, g.cw * 0.6); }
-    stage.addEventListener('pointerdown', function (e) {
-      if (!started || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, p: pos, lx: e.clientX, lt: e.timeStamp, v: 0, on: false };
-    });
-    stage.addEventListener('pointermove', function (e) {
-      var dr = drag;
-      if (!dr || e.pointerId !== dr.id) return;
-      var dx = e.clientX - dr.x;
-      if (!dr.on) {
-        var dy = e.clientY - dr.y;
-        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-        if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
-        dr.on = true; stop(); dr.p = pos; dr.x = e.clientX; dx = 0;
-        root.classList.add('is-moving'); stage.classList.add('is-drag');
-        try { stage.setPointerCapture(e.pointerId); } catch (err) { /* not capturable: the drag still works inside the stage */ }
-      }
-      var dt = e.timeStamp - dr.lt;
-      if (dt > 0) dr.v = 0.75 * ((e.clientX - dr.lx) / dt) + 0.25 * dr.v;
-      dr.lx = e.clientX; dr.lt = e.timeStamp;
-      pos = dr.p - dx / stepPx();
-      layout();
-    });
-    function endDrag(e) {
-      var dr = drag;
-      if (!dr || (e && e.pointerId !== dr.id)) return;
-      drag = null;
-      stage.classList.remove('is-drag');
-      if (!dr.on) return;
-      noClick = true; W.setTimeout(function () { noClick = false; }, 80);
-      var v = e && e.timeStamp - dr.lt > 90 ? 0 : dr.v; // a pause before letting go is not a flick
-      go(clamp(pos - v * 180 / stepPx(), pos - 1, pos + 1));
-    }
-    stage.addEventListener('pointerup', endDrag);
-    stage.addEventListener('pointercancel', endDrag);
-
-    /* a sideways trackpad swipe moves one card; vertical wheel movement is never taken from the page */
-    stage.addEventListener('wheel', function (e) {
-      if (!started) return;
-      var dx = e.deltaX, dy = e.deltaY;
-      if (e.deltaMode === 1) { dx *= 16; dy *= 16; }
-      if (!(Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 1)) return;
-      e.preventDefault();
-      if (!wheel) { stop(); wheel = { p: pos, base: Math.round(pos), acc: 0 }; root.classList.add('is-moving'); }
-      wheel.acc += dx;
-      pos = wheel.p + clamp(wheel.acc / (g.cw * 0.9), -1, 1);
-      layout();
-      W.clearTimeout(wheelT);
-      wheelT = W.setTimeout(function () {
-        var w = wheel; wheel = null;
-        if (!w) return;
-        var moved = pos - w.p;
-        go(Math.abs(moved) > 0.18 ? w.base + (moved > 0 ? 1 : -1) : w.base);
-      }, 140);
-    }, { passive: false });
-
-    /* re-measure when the width changes or the web fonts arrive; follow the reduced-motion setting live */
-    function onResize() {
-      var w = stage.clientWidth;
-      if (!started) { start(); return; }
-      if (w && w !== lastW) { lastW = w; refresh(); }
-    }
-    if ('ResizeObserver' in W) new W.ResizeObserver(onResize).observe(root);
-    else W.addEventListener('resize', onResize);
-    if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { if (started) { fitHeight(); layout(); } });
-    if (RM.addEventListener) RM.addEventListener('change', function () { if (started) layout(); });
-    start();
+    if ('IntersectionObserver' in W) new IntersectionObserver(function (es) { root.classList.toggle('is-off', !es[es.length - 1].isIntersecting); }).observe(root);
+    if (RM.addEventListener) RM.addEventListener('change', build); else if (RM.addListener) RM.addListener(build);
+    build();
   });
 })();
 

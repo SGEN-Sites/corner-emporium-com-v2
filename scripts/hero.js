@@ -1,39 +1,171 @@
-/* hero.js (V6): "Worth finding." Behind the copy, the client's photo. Over it, once the page has loaded and gone quiet,
-   a slow loop of the evening sky: a muted video every non-sky pixel of which is this same photo, shown through a CSS
-   mask of the photo's sky, so the building, the sign and the painted stack never change by a pixel. A few small dark
-   birds drift across the open sky and now and then an airliner crosses the top; they are drawn on a canvas clipped by
-   the same mask, so they pass behind the stack. As the page scrolls the photo eases in a little closer and, on wide
-   screens, the copy rises and fades; the heading's letters warm near the cursor. One button (Pause motion) stops all
-   of it, the ticker below included, and it all pauses off screen and in a hidden tab. Under prefers-reduced-motion
-   nothing moves and no video is fetched; with Save-Data on there is no video. The "Sky animated with AI" chip shows
-   only while the AI sky is on screen. */
+/* hero.js (V2 "Golden Hour", HOME-A): THE APPROACH, a walk from the lot to the counter (markup: components/
+   home-top.mjs; styles: components/home-top.css).
+   - The walk: on load (unless the reader prefers reduced motion, arrived on an anchor, or the page is already scrolled)
+     the section gets .is-live: a tall track with a pinned stage. Scroll progress p (0..1) drives, through one passive
+     scroll listener and one requestAnimationFrame: the copy lifting away (0.07..0.22), the camera pushing in on the
+     sign and the painted stack (0.10..0.48), a doorway of warm light opening at the centre (0.29..0.50), the room
+     inside (the client's photo) with the camera drifting and then panning and pushing to the Pick-up here counter
+     (0.50..0.85), and the last frame (0.86..1). The five captions fade in and out on their own windows; a rail shows
+     where you are; "Skip to the counter" is always there. Transforms, opacity and clip-path only.
+   - The sky: once the page has loaded and gone quiet, a slow loop of the evening sky (a muted video every non-sky
+     pixel of which is this same photo, shown through a CSS mask of the photo's sky), so the building, the sign and the
+     stack never change by a pixel; its "Sky animated with AI" chip shows only while it plays. Small dark birds drift
+     across the open sky, and now and then an airliner crosses the top, on a canvas under the same mask.
+   - The pointer: the photo leans a few pixels toward it, a soft amber light follows it, and the heading's letters near
+     it lift and warm to gold (a light crosses the words when the pointer arrives).
+   - Pause motion stops all of it (the ticker too); everything pauses off screen and in a hidden tab; Save-Data means
+     no video. Without this script, or under reduced motion, the section is a plain sequence and nothing is hidden. */
 (function () {
   'use strict';
-  var W = window, d = document;
-  var hero = d.querySelector('[data-hero]'); if (!hero) return;
-  var plate = hero.querySelector('[data-hero-plate]'), cv = hero.querySelector('[data-birds]'), img = hero.querySelector('.hero__pic img');
-  var skyBox = hero.querySelector('[data-ht-sky]'), chip = hero.querySelector('[data-ht-ai]'), ticker = d.querySelector('[data-ht-ticker]');
-  var btn = hero.querySelector('[data-birds-toggle]'), lab = hero.querySelector('[data-birds-label]'), h1 = hero.querySelector('.ht-hero__h');
+  var W = window, d = document, root = d.documentElement;
+  var ap = d.querySelector('[data-ap]'); if (!ap) return;
+  function q(s) { return ap.querySelector(s); }
+  var track = q('[data-ap-track]'), stage = q('[data-ap-stage]'), ext = q('[data-ap-ext]');
+  var plate = q('[data-ap-plate]'), cv = q('[data-ap-birds]'), img = q('.hero__pic img');
+  var skyBox = q('[data-ap-sky]'), chip = q('[data-ap-ai]'), ticker = d.querySelector('[data-ap-ticker]');
+  var btn = q('[data-ap-pause]'), lab = q('[data-ap-pause-label]'), h1 = q('.ap__h');
+  var copy = q('[data-ap-copy]'), warm = q('[data-ap-warm]'), dusk = q('[data-ap-dusk]');
+  var door = q('[data-ap-door]'), bloom = q('[data-ap-bloom]'), cam = q('[data-ap-cam]'), fill = q('[data-ap-fill]'), fade = q('[data-ap-fade]');
+  var beats = [].slice.call(ap.querySelectorAll('[data-ap-beat]')), end = q('[data-ap-end]');
+  var ticks = [].slice.call(ap.querySelectorAll('[data-ap-tick]')), skip = q('[data-ap-skip]');
   var RMQ = W.matchMedia('(prefers-reduced-motion: reduce)'), FINE = W.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  var conn = navigator.connection, LITE = !!(conn && conn.saveData);
-  if (RMQ.matches || !plate || !cv || !img || !cv.getContext) return;
-  var ctx = cv.getContext('2d'); if (!ctx) return;
+  var TALLQ = W.matchMedia('(max-width: 699px), (max-aspect-ratio: 1/1)');
+  var conn = navigator.connection, LITE = !!(conn && conn.saveData), SLOW = !!(conn && /2g|3g/.test(conn.effectiveType || ''));
 
-  /* the photo's open sky, in its own coordinates (0..1 of the 2688 x 1512 file). Roof line is at about 0.36,
-     the stack's top at 0.175 between x 0.86 and 0.93, the sign from y 0.40 down. */
+  /* the ticker pauses on touch (site.js does this too for [data-marquee]; doing it here as well costs nothing) */
+  if (ticker) {
+    var tt; ticker.addEventListener('touchstart', function () { clearTimeout(tt); ticker.classList.add('is-paused'); }, { passive: true });
+    ticker.addEventListener('touchend', function () { clearTimeout(tt); tt = setTimeout(function () { ticker.classList.remove('is-paused'); }, 2600); }, { passive: true });
+  }
+  /* the counter's products stop drifting while a finger is on them */
+  var ct = d.querySelector('.ct');
+  if (ct) {
+    var ctt; ct.addEventListener('touchstart', function () { clearTimeout(ctt); ct.classList.add('is-touch'); }, { passive: true });
+    ct.addEventListener('touchend', function () { clearTimeout(ctt); ctt = setTimeout(function () { ct.classList.remove('is-touch'); }, 2600); }, { passive: true });
+  }
+
+  if (RMQ.matches || !plate || !img) return;
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function ss(a, b, x) { var t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }            /* smoothstep */
+  function sm(t) { t = clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }                       /* smootherstep */
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  /* ============================================================ the walk */
+  var LIVE = false;
+  var hashed = W.location.hash && W.location.hash.length > 1;
+  if (!hashed && 'IntersectionObserver' in W && W.requestAnimationFrame && track && stage && door && cam && (W.scrollY || root.scrollTop || 0) < W.innerHeight * 0.5) {
+    ap.classList.add('is-live'); LIVE = true;
+  }
+
+  var Wd = 0, H = 0, tall = false, D = null, G = null, P = 0, SE = 1.6;
+  /* captions: when each one is on (fades take 0.03 at each end) */
+  var WIN = { stack: [0.13, 0.235], lot: [0.235, 0.33], door: [0.33, 0.49], room: [0.51, 0.665], counter: [0.675, 0.86] };
+  /* the camera in the room: [p, scale, focus x, focus y (fractions of the photo), where the focus sits (fractions of the frame)] */
+  var CAM_W = [[0.32, 1.3, 0.47, 0.52, 0.5, 0.52], [0.5, 1, 0.47, 0.52, 0.5, 0.52], [0.64, 1.07, 0.55, 0.54, 0.52, 0.52], [0.8, 1.6, 0.764, 0.565, 0.6, 0.47], [1, 1.68, 0.764, 0.565, 0.6, 0.47]];
+  var CAM_T = [[0.32, 1.3, 0.42, 0.52, 0.5, 0.42], [0.5, 1, 0.42, 0.52, 0.5, 0.42], [0.64, 1.06, 0.5, 0.53, 0.5, 0.42], [0.8, 1.5, 0.764, 0.565, 0.5, 0.36], [1, 1.8, 0.764, 0.565, 0.5, 0.2]]; /* tall: the sign ends above the last words */
+  var RA = 2560 / 1355; /* the room photo's aspect */
+
+  function measure() {
+    Wd = stage.clientWidth || W.innerWidth; H = stage.clientHeight || W.innerHeight; tall = TALLQ.matches;
+    /* tall screens start on the whole photo across the top: push in far enough to fill the screen */
+    SE = tall ? Math.max(1.6, H / Math.max(1, plate.offsetHeight) * 1.05) : 1.6;
+    /* the door, before it opens: a lit rectangle at the centre */
+    var w = Math.max(64, Wd * (tall ? 0.22 : 0.085)), h = Math.max(140, H * (tall ? 0.26 : 0.34)), cx = Wd * 0.5, cy = H * (tall ? 0.46 : 0.58);
+    D = { t: cy - h / 2, b: H - (cy + h / 2), l: cx - w / 2, r: Wd - (cx + w / 2), cx: cx, cy: cy, w: w, h: h };
+    /* the room photo covers the frame; the camera box is laid exactly on it so the lamp glows stay on the lamps */
+    var k = Math.max(Wd / RA, H), dw = RA * k, dh = k;
+    G = { ox: (Wd - dw) / 2, oy: (H - dh) / 2, dw: dw, dh: dh };
+    cam.style.left = G.ox.toFixed(1) + 'px'; cam.style.top = G.oy.toFixed(1) + 'px'; cam.style.width = dw.toFixed(1) + 'px'; cam.style.height = dh.toFixed(1) + 'px';
+  }
+  function progress() { var r = track.getBoundingClientRect(), span = r.height - H; return span > 0 ? clamp01(-r.top / span) : 0; }
+  function capO(w, p) { return ss(w[0], w[0] + 0.03, p) * (1 - ss(w[1] - 0.03, w[1], p)); }
+  function camAt(p) {
+    var K = tall ? CAM_T : CAM_W, i = 0;
+    if (p <= K[0][0]) i = 0; else { while (i < K.length - 2 && p > K[i + 1][0]) i++; }
+    var a = K[i], b = K[Math.min(i + 1, K.length - 1)], t = b[0] > a[0] ? sm((p - a[0]) / (b[0] - a[0])) : 0;
+    var s = mix(a[1], b[1], t), fx = mix(a[2], b[2], t), fy = mix(a[3], b[3], t), cx = mix(a[4], b[4], t), cy = mix(a[5], b[5], t);
+    var tx = cx * Wd - G.ox - s * fx * G.dw, ty = cy * H - G.oy - s * fy * G.dh;
+    tx = Math.min(-G.ox, Math.max(Wd - G.ox - s * G.dw, tx)); ty = Math.min(-G.oy, Math.max(H - G.oy - s * G.dh, ty));
+    return 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
+  }
+  function show(el, on) { if (el.classList.contains('is-on') !== on) el.classList.toggle('is-on', on); }
+
+  var cx = 0, cy = 0, tx = 0, ty = 0; /* the pointer lean, eased */
+  function render() {
+    var p = P;
+    ap.style.setProperty('--ap-p', p.toFixed(4));
+    ap.classList.toggle('is-pinned', p > 0 && p < 1);
+    /* the copy lifts away */
+    var co = 1 - ss(0.07, 0.19, p);
+    copy.style.opacity = co.toFixed(3);
+    /* once it has faded it also leaves the screen: site.js shows the sticky bar as soon as the gold button is off screen */
+    copy.style.transform = co < 0.01 ? 'translate3d(0,' + (-1.6 * H).toFixed(0) + 'px,0)' : co < 1 ? 'translate3d(0,' + (-70 * ss(0.07, 0.22, p)).toFixed(1) + 'px,0)' : '';
+    copy.style.visibility = co < 0.01 ? 'hidden' : '';
+    /* the camera pushes in on the sign and the stack */
+    var s = 1 + (SE - 1) * sm((p - 0.1) / 0.38), lean = 1 - ss(0.02, 0.2, p);
+    plate.style.transform = 'translate3d(' + (cx * lean).toFixed(2) + 'px,' + (cy * lean).toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
+    if (dusk) dusk.style.opacity = (0.62 * ss(0.29, 0.47, p)).toFixed(3);
+    ext.style.visibility = p > 0.52 ? 'hidden' : '';
+    /* the doorway */
+    var on = p > 0.285; show(door, on);
+    if (on) {
+      var e = sm((p - 0.32) / 0.18), r = 3 * (1 - e);
+      door.style.opacity = ss(0.285, 0.32, p).toFixed(3);
+      door.style.clipPath = 'inset(' + (D.t * (1 - e)).toFixed(1) + 'px ' + (D.r * (1 - e)).toFixed(1) + 'px ' + (D.b * (1 - e)).toFixed(1) + 'px ' + (D.l * (1 - e)).toFixed(1) + 'px round ' + r.toFixed(1) + 'px)';
+      var gw = mix(D.w, Wd, e) * 2.4, gh = mix(D.h, H, e) * 1.9;
+      bloom.style.transform = 'translate3d(' + (mix(D.cx, Wd / 2, e) - Wd / 2).toFixed(1) + 'px,' + (mix(D.cy, H / 2, e) - H / 2).toFixed(1) + 'px,0) scale(' + (gw / Wd).toFixed(4) + ',' + (gh / H).toFixed(4) + ')';
+      fill.style.opacity = Math.max(1 - ss(0.355, 0.485, p), 0.2 * ss(0.86, 1, p)).toFixed(3);
+      cam.style.transform = camAt(p);
+    }
+    bloom.style.opacity = on ? (0.95 * ss(0.285, 0.33, p) * (1 - ss(0.43, 0.5, p))).toFixed(3) : '0';
+    if (fade) fade.style.opacity = ((tall ? 0.72 : 0.6) * ss(0.9, 1, p)).toFixed(3);
+    /* captions, the last line, the rail, skip */
+    ap.style.setProperty('--ap-scrim', ss(0.1, 0.16, p).toFixed(3));
+    var now = -1;
+    beats.forEach(function (b, i) {
+      var w = WIN[b.getAttribute('data-ap-beat')]; if (!w) return;
+      var o = capO(w, p), mid = (w[0] + w[1]) / 2;
+      show(b, o > 0.01);
+      b.style.opacity = o.toFixed(3);
+      b.style.transform = o < 1 ? 'translate3d(0,' + ((1 - o) * (p < mid ? 26 : -26)).toFixed(1) + 'px,0)' : '';
+      if (p >= w[0]) now = i;
+      if (ticks[i]) ticks[i].classList.toggle('is-on', p >= w[0]);
+    });
+    ticks.forEach(function (t, i) { t.classList.toggle('is-now', i === now && p < 0.86); });
+    var eo = ss(0.86, 0.9, p); show(end, eo > 0.01);
+    end.style.opacity = eo.toFixed(3);
+    end.style.transform = eo < 1 ? 'translate3d(0,' + ((1 - eo) * 26).toFixed(1) + 'px,0)' : '';
+    if (skip) skip.classList.toggle('is-off', p > 0.86);
+  }
+  var queued = 0;
+  function tick() { queued = 0; if (!LIVE) return; P = progress(); render(); sky(); }
+  function queue() { if (!queued) queued = requestAnimationFrame(tick); }
+  function teardown() {
+    LIVE = false; ap.classList.remove('is-live', 'is-pinned');
+    [copy, plate, dusk, ext, door, bloom, fill, cam, fade, end].concat(beats).forEach(function (el) { if (el) el.removeAttribute('style'); });
+    ap.style.removeProperty('--ap-p'); ap.style.removeProperty('--ap-scrim');
+  }
+  if (LIVE) {
+    measure(); P = progress(); render();
+    W.addEventListener('scroll', queue, { passive: true });
+    var mr; W.addEventListener('resize', function () { clearTimeout(mr); mr = setTimeout(function () { if (!LIVE) return; measure(); queue(); }, 80); });
+    if (TALLQ.addEventListener) TALLQ.addEventListener('change', function () { if (LIVE) { measure(); queue(); } });
+  }
+
+  /* ============================================================ the sky, the birds, the plane (V6, kept) */
+  var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
+  /* the photo's open sky, in its own coordinates (0..1 of the 2688 x 1512 file). Roof line at about 0.36, the stack's
+     top at 0.175 between x 0.86 and 0.93, the sign from y 0.40 down. */
   var CROP = { x: 1470 / 2688, y: 74 / 1512, w: 1150 / 2688, h: 1438 / 1512 }; /* the phone file: sign and stack */
-  var CLIMB = 0.2;       /* how far a bird rises (in photo heights) while crossing the photo's width */
-  var STACK_X0 = 0.8;    /* from here on (left edge of the stack, with room for the wingspan)... */
-  var STACK_TOP = 0.155; /* ...every bird is above this */
-  var LAYERS = [         /* far, middle, near (V6: fewer and fainter than round 2) */
+  var CLIMB = 0.2, STACK_X0 = 0.8, STACK_TOP = 0.155;
+  var LAYERS = [
     { n: 4, span: 0.004, min: 4, speed: 0.006, flap: 3.1, a: 0.4, y: [0.09, 0.2] },
     { n: 3, span: 0.0064, min: 6, speed: 0.0095, flap: 2.6, a: 0.58, y: [0.12, 0.27] },
     { n: 2, span: 0.0095, min: 8, speed: 0.014, flap: 2.1, a: 0.72, y: [0.15, 0.3] },
   ];
-  function rnd(a, b) { return a + Math.random() * (b - a); }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function yAt(g, x) { return g.y0 - CLIMB * (x - g.x0); }
-  /* a group's start height, chosen so it is over the stack's top by the time it reaches the stack */
   function spawn(L, x) {
     var x0 = x, yMax = Math.min(L.y[1], STACK_TOP + CLIMB * (STACK_X0 - x0) - 0.01), y0 = rnd(L.y[0], Math.max(L.y[0] + 0.005, yMax));
     var birds = []; for (var i = 0; i < L.n; i++) birds.push({ dx: i ? rnd(-0.045, 0.045) : 0, dy: i ? rnd(-0.022, 0.022) : 0, ph: rnd(0, 6.28), f: L.flap * rnd(0.85, 1.15), bob: rnd(0, 6.28), glide: 0, gt: rnd(2, 7) });
@@ -43,37 +175,29 @@
 
   var dpr = 1, bw = 0, bh = 0, map = null, hh = 0;
   function size() {
-    var r = cv.getBoundingClientRect(); dpr = Math.min(2, W.devicePixelRatio || 1); bw = r.width; bh = r.height;
+    if (!ctx) return;
+    bw = plate.offsetWidth; bh = plate.offsetHeight; dpr = Math.min(2, W.devicePixelRatio || 1);
     cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var nw = img.naturalWidth || 2688, nh = img.naturalHeight || 1512, ir = img.getBoundingClientRect(), op = getComputedStyle(img).objectPosition;
+    var nw = img.naturalWidth || 2688, nh = img.naturalHeight || 1512, op = getComputedStyle(img).objectPosition;
     var pos = op.split(' ').map(function (v) { return parseFloat(v) / 100; });
-    var s = Math.max(ir.width / nw, ir.height / nh), dw = nw * s, dh = nh * s;
-    map = { ox: (ir.left - r.left) + (ir.width - dw) * (isNaN(pos[0]) ? 0.5 : pos[0]), oy: (ir.top - r.top) + (ir.height - dh) * (isNaN(pos[1]) ? 0.5 : pos[1]), dw: dw, dh: dh, crop: /worth-finding-sign/.test(img.currentSrc || '') };
-    var hdr = d.querySelector('[data-hdr]'); hh = hdr ? Math.max(0, hdr.getBoundingClientRect().bottom - r.top) : 0;
-    /* wide screens: the AI chip and the pause control sit under the sign, right-aligned with it, so they cover neither
-       the sign nor the painted stack (unless that would push them into the copy: then at the right edge) */
-    var inn = hero.querySelector('.ht-hero__in'), cp = hero.querySelector('[data-ht-copy]');
-    if (inn && cp && !map.crop) {
-      var ib = inn.getBoundingClientRect(), tr = Math.max(0, Math.round(ib.right - (r.left + px(0.83, 0)[0])));
-      if (ib.right - tr - 320 < cp.getBoundingClientRect().right + 16) tr = 0;
-      hero.style.setProperty('--ht-tr', tr + 'px');
-    }
-    if (!live()) paint(0); /* resizing clears the canvas: draw the paused scene again */
+    var s = Math.max(bw / nw, bh / nh), dw = nw * s, dh = nh * s;
+    map = { ox: (bw - dw) * (isNaN(pos[0]) ? 0.5 : pos[0]), oy: (bh - dh) * (isNaN(pos[1]) ? 0.5 : pos[1]), dw: dw, dh: dh, crop: /worth-finding-sign/.test(img.currentSrc || '') };
+    var hdr = d.querySelector('[data-hdr]') || d.querySelector('.hdr'), pr = plate.getBoundingClientRect();
+    hh = hdr ? Math.max(0, hdr.getBoundingClientRect().bottom - pr.top) : 0;
+    if (!running()) paint(0);
   }
-  /* photo coordinates to canvas pixels, through the phone crop when that file is showing; and back */
   function px(x, y) { if (map.crop) { x = (x - CROP.x) / CROP.w; y = (y - CROP.y) / CROP.h; } return [map.ox + x * map.dw, map.oy + y * map.dh]; }
   function unpx(x, y) { x = (x - map.ox) / map.dw; y = (y - map.oy) / map.dh; if (map.crop) { x = CROP.x + x * CROP.w; y = CROP.y + y * CROP.h; } return [x, y]; }
-  function kpx() { return map.dw / (map.crop ? 1150 : 2688); } /* canvas pixels per pixel of the 2688 x 1512 photo */
-  function headerFade(y) { return clamp01((y - hh - 4) / 18); } /* never behind the header */
+  function kpx() { return map.dw / (map.crop ? 1150 : 2688); }
+  function headerFade(y) { return clamp01((y - hh - 4) / 18); }
 
-  /* ---------- birds */
   function bird(x, y, s, wing, a) {
     var w = Math.sin(wing) * s * 0.3;
     ctx.globalAlpha = a; ctx.lineWidth = Math.max(1.1, s * 0.1);
     ctx.beginPath(); ctx.moveTo(x - s / 2, y - w); ctx.quadraticCurveTo(x - s * 0.22, y - w * 0.15 - s * 0.1, x, y); ctx.quadraticCurveTo(x + s * 0.22, y - w * 0.15 - s * 0.1, x + s / 2, y - w); ctx.stroke();
   }
   function birds(dt) {
-    ctx.strokeStyle = '#121528'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1a1210'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     groups.forEach(function (g, gi) {
       var L = g.L;
       if (g.wait > 0) { g.wait -= dt; if (g.wait <= 0) groups[gi] = spawn(L, -0.06); return; }
@@ -84,23 +208,20 @@
         if (!b.glide) b.ph += b.f * 6.283 * dt; else b.ph += (0.35 - Math.sin(b.ph)) * dt * 2;
         b.bob += dt * 0.6;
         var x = g.x + b.dx, y = yAt(g, x) + b.dy + Math.sin(b.bob) * 0.003;
-        if (x > STACK_X0 - 0.02 && y > STACK_TOP) y = STACK_TOP;           /* belt and braces: over the stack's top */
-        var p = px(x, y), fade = headerFade(p[1]);
+        if (x > STACK_X0 - 0.02 && y > STACK_TOP) y = STACK_TOP;
+        var p = px(x, y), fadeA = headerFade(p[1]);
         if (p[0] < bw + span) all = false;
-        if (fade > 0 && p[0] > -span && p[0] < bw + span) bird(p[0], p[1], span, b.ph, L.a * fade);
+        if (fadeA > 0 && p[0] > -span && p[0] < bw + span) bird(p[0], p[1], span, b.ph, L.a * fadeA);
       });
       if (all) g.wait = rnd(4, 12);
     });
     ctx.globalAlpha = 1;
   }
 
-  /* ---------- now and then an airliner crosses the top quarter of the photo, climbing a little: the first about 8 s
-     in, then one every 25 to 45 s. Steady red and green lights at the wingtips, white strobes, a red beacon. A thin
-     contrail forms a little way behind it, spreads, drifts and fades, warm against the dusk. Without the mask it keeps
-     above the stack's top; with the mask it may pass behind the stack. */
-  var plane = null, nextPlane = rnd(9, 13), masked = false, clock = 0, LIFE = 11;
-  var ASPECT = 1512 / 2688;
-  var JET = [ /* seen from below and to one side, nose to +x, in plane lengths: fuselage, near wing, far wing, tailplanes, fin */
+  /* now and then an airliner crosses the top quarter of the photo (the owner asked for it in round 2): steady red and
+     green lights, white strobes, a red beacon, a thin contrail that forms behind it, spreads, drifts and fades */
+  var plane = null, nextPlane = rnd(9, 13), masked = false, clock = 0, LIFE = 11, ASPECT = 1512 / 2688;
+  var JET = [
     [[0.5, 0.004], [0.47, -0.03], [0.38, -0.036], [-0.36, -0.03], [-0.5, -0.012], [-0.5, 0.008], [-0.36, 0.03], [0.38, 0.036], [0.47, 0.03]],
     [[0.1, 0.02], [-0.11, 0.4], [-0.18, 0.4], [-0.1, 0.03]],
     [[0.06, -0.02], [-0.07, -0.24], [-0.12, -0.24], [-0.09, -0.02]],
@@ -108,49 +229,35 @@
     [[-0.37, -0.02], [-0.44, -0.09], [-0.47, -0.09], [-0.46, -0.02]],
     [[-0.33, -0.03], [-0.45, -0.2], [-0.5, -0.2], [-0.49, -0.02]],
   ];
-  JET.forEach(function (poly) { /* one winding for every part, so a single nonzero fill unions them */
-    var s = 0; for (var i = 0; i < poly.length; i++) { var a = poly[i], b = poly[(i + 1) % poly.length]; s += a[0] * b[1] - b[0] * a[1]; }
-    if (s < 0) poly.reverse();
-  });
+  JET.forEach(function (poly) { var s = 0; for (var i = 0; i < poly.length; i++) { var a = poly[i], b = poly[(i + 1) % poly.length]; s += a[0] * b[1] - b[0] * a[1]; } if (s < 0) poly.reverse(); });
   function launch(want, climb) {
     var k = kpx(), len = Math.max(11, 30 * k);
-    var x0 = unpx(-len * 2, 0)[0], x1 = unpx(bw + len * 2, 0)[0], span = x1 - x0;
-    var clear = hh + 26;
-    if (btn && !btn.hidden) { /* where the pause button sits over the sky (phones), fly below it */
-      var br = btn.getBoundingClientRect(), cr = cv.getBoundingClientRect();
-      if (br.width && br.top - cr.top < px(0, 0.25)[1]) clear = Math.max(clear, br.bottom - cr.top + 14);
-    }
+    var x0 = unpx(-len * 2, 0)[0], x1 = unpx(bw + len * 2, 0)[0], span = x1 - x0, clear = hh + 26;
     var top = Math.max(0.04, unpx(0, clear)[1]), bot = 0.25, slope = climb || rnd(0.05, 0.11), rise = slope * span;
-    if (bot - top < 0.03) { nextPlane = clock + 10; return false; }  /* no open sky up there at this size */
+    if (bot - top < 0.03) { nextPlane = clock + 10; return false; }
     if (rise > (bot - top) * 0.7) { rise = (bot - top) * 0.7; slope = rise / span; }
     var y0 = want ? Math.min(bot, Math.max(top + rise, want)) : rnd(top + rise, bot);
-    if (!masked) { /* stay over the stack where it stands */
-      var yS = y0 - slope * (STACK_X0 - x0); if (yS > STACK_TOP - 0.025) y0 -= yS - (STACK_TOP - 0.025);
-      if (y0 - rise < top) { nextPlane = clock + 10; return false; }
-    }
+    if (!masked) { var yS = y0 - slope * (STACK_X0 - x0); if (yS > STACK_TOP - 0.025) y0 -= yS - (STACK_TOP - 0.025); if (y0 - rise < top) { nextPlane = clock + 10; return false; } }
     plane = { x0: x0, x1: x1, x: x0, y0: y0, slope: slope, v: rnd(0.052, 0.066), len: len, ang: Math.atan2(-slope * ASPECT, 1), trail: [], tt: 0, on: true, t: 0 };
     nextPlane = clock + rnd(32, 55);
     return true;
   }
-  function yPlane(P, x) { return P.y0 - P.slope * (x - P.x0); }
-  /* a point of the plane's outline (in plane lengths) to canvas pixels */
-  function at(P, c, lx, ly) { var cs = Math.cos(P.ang), sn = Math.sin(P.ang); return [c[0] + (lx * cs - ly * sn) * P.len, c[1] + (lx * sn + ly * cs) * P.len]; }
+  function yPlane(Pl, x) { return Pl.y0 - Pl.slope * (x - Pl.x0); }
+  function at(Pl, c, lx, ly) { var cs = Math.cos(Pl.ang), sn = Math.sin(Pl.ang); return [c[0] + (lx * cs - ly * sn) * Pl.len, c[1] + (lx * sn + ly * cs) * Pl.len]; }
   function glow(x, y, r, rgb, a) {
     if (a <= 0.01) return;
     var g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, 'rgba(' + rgb + ',' + a.toFixed(3) + ')'); g.addColorStop(0.35, 'rgba(' + rgb + ',' + (a * 0.45).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  /* the contrail as one soft band: widening with age, its brightness along it from a gradient (a gap behind the plane,
-     strongest a second or two back, gone by LIFE) */
-  function contrail(P) {
-    var T = P.trail, n = T.length; if (n < 3) return;
+  function contrail(Pl) {
+    var T = Pl.trail, n = T.length; if (n < 3) return;
     var pts = T.map(function (o) { return px(o.x, o.y); }), a0 = pts[0], a1 = pts[n - 1];
     [[2.6, 0.28, '255,214,165'], [1, 1, '255,241,218']].forEach(function (Ly) {
       var up = [], dn = [], i;
       for (i = 0; i < n; i++) {
         var p = pts[i], pa = pts[Math.max(0, i - 1)], pb = pts[Math.min(n - 1, i + 1)];
-        var dx = pb[0] - pa[0], dy = pb[1] - pa[1], dl = Math.sqrt(dx * dx + dy * dy) || 1, w = Math.max(0.45, P.len * (0.024 + 0.016 * T[i].age)) * Ly[0];
+        var dx = pb[0] - pa[0], dy = pb[1] - pa[1], dl = Math.sqrt(dx * dx + dy * dy) || 1, w = Math.max(0.45, Pl.len * (0.024 + 0.016 * T[i].age)) * Ly[0];
         up.push([p[0] - dy / dl * w, p[1] + dx / dl * w]); dn.push([p[0] + dy / dl * w, p[1] - dx / dl * w]);
       }
       ctx.beginPath(); ctx.moveTo(up[0][0], up[0][1]);
@@ -158,58 +265,45 @@
       for (i = n - 1; i >= 0; i--) ctx.lineTo(dn[i][0], dn[i][1]);
       ctx.closePath();
       var g = ctx.createLinearGradient(a0[0], a0[1], a1[0], a1[1]);
-      for (var j = 0; j <= 10; j++) {
-        var age = T[Math.round(j / 10 * (n - 1))].age, live = 1 - age / LIFE;
-        g.addColorStop(j / 10, 'rgba(' + Ly[2] + ',' + (0.55 * clamp01((age - 0.2) / 0.8) * live * live * Ly[1]).toFixed(3) + ')');
-      }
+      for (var j = 0; j <= 10; j++) { var age = T[Math.round(j / 10 * (n - 1))].age, lv = 1 - age / LIFE; g.addColorStop(j / 10, 'rgba(' + Ly[2] + ',' + (0.55 * clamp01((age - 0.2) / 0.8) * lv * lv * Ly[1]).toFixed(3) + ')'); }
       ctx.fillStyle = g; ctx.fill();
     });
   }
   function planeStep(dt) {
     if (!plane) { if (clock >= nextPlane) launch(); if (!plane) return; }
-    var P = plane, k = kpx(), T = P.trail, i;
-    if (P.on) {
-      P.x += P.v * dt; P.t += dt; P.tt -= dt;
-      if (P.tt <= 0) { /* the engines are a little behind the middle of the plane */
-        P.tt = 0.1;
-        T.push({ x: P.x - 0.3 * P.len * Math.cos(P.ang) / (k * 2688), y: yPlane(P, P.x) - 0.3 * P.len * Math.sin(P.ang) / (k * 1512), age: 0 });
-      }
-      if (P.x > P.x1) P.on = false;
+    var Pl = plane, k = kpx(), T = Pl.trail, i;
+    if (Pl.on) {
+      Pl.x += Pl.v * dt; Pl.t += dt; Pl.tt -= dt;
+      if (Pl.tt <= 0) { Pl.tt = 0.1; T.push({ x: Pl.x - 0.3 * Pl.len * Math.cos(Pl.ang) / (k * 2688), y: yPlane(Pl, Pl.x) - 0.3 * Pl.len * Math.sin(Pl.ang) / (k * 1512), age: 0 }); }
+      if (Pl.x > Pl.x1) Pl.on = false;
     }
-    for (i = 0; i < T.length; i++) { T[i].age += dt; T[i].x += 0.0009 * dt; T[i].y += 0.00025 * dt; } /* the wind */
+    for (i = 0; i < T.length; i++) { T[i].age += dt; T[i].x += 0.0009 * dt; T[i].y += 0.00025 * dt; }
     while (T.length && T[0].age > LIFE) T.shift();
-    contrail(P);
-    if (P.on) {
-      var c = px(P.x, yPlane(P, P.x)), fade = headerFade(c[1]);
-      if (fade > 0 && c[0] > -P.len * 2 && c[0] < bw + P.len * 2) {
-        ctx.globalAlpha = 0.9 * fade; ctx.fillStyle = '#161a31'; ctx.beginPath();
-        JET.forEach(function (poly) { poly.forEach(function (pt, j) { var v = at(P, c, pt[0], pt[1]); if (j) ctx.lineTo(v[0], v[1]); else ctx.moveTo(v[0], v[1]); }); ctx.closePath(); });
+    contrail(Pl);
+    if (Pl.on) {
+      var c = px(Pl.x, yPlane(Pl, Pl.x)), fa = headerFade(c[1]);
+      if (fa > 0 && c[0] > -Pl.len * 2 && c[0] < bw + Pl.len * 2) {
+        ctx.globalAlpha = 0.9 * fa; ctx.fillStyle = '#1c1512'; ctx.beginPath();
+        JET.forEach(function (poly) { poly.forEach(function (pt, j) { var v = at(Pl, c, pt[0], pt[1]); if (j) ctx.lineTo(v[0], v[1]); else ctx.moveTo(v[0], v[1]); }); ctx.closePath(); });
         ctx.fill(); ctx.globalAlpha = 1;
-        /* steady red on the far wingtip and green on the near one, white strobes twice every 1.3 s, a red beacon once a second */
-        var near = at(P, c, -0.15, 0.4), far = at(P, c, -0.1, -0.24), tail = at(P, c, -0.5, 0), belly = at(P, c, 0.02, 0.035);
-        var r = Math.max(1.3, P.len * 0.09), st = P.t % 1.3, strobe = st < 0.06 || (st > 0.2 && st < 0.26), beacon = (P.t + 0.45) % 1 < 0.12;
-        glow(far[0], far[1], r, '255,74,62', 0.85 * fade);
-        glow(near[0], near[1], r, '96,255,160', 0.8 * fade);
-        if (strobe) { glow(near[0], near[1], r * 2, '255,255,255', fade); glow(far[0], far[1], r * 2, '255,255,255', fade); glow(tail[0], tail[1], r * 1.5, '255,255,255', 0.9 * fade); }
-        if (beacon) glow(belly[0], belly[1], r * 1.6, '255,64,52', 0.9 * fade);
+        var near = at(Pl, c, -0.15, 0.4), far = at(Pl, c, -0.1, -0.24), tail = at(Pl, c, -0.5, 0), belly = at(Pl, c, 0.02, 0.035);
+        var r = Math.max(1.3, Pl.len * 0.09), st = Pl.t % 1.3, strobe = st < 0.06 || (st > 0.2 && st < 0.26), beacon = (Pl.t + 0.45) % 1 < 0.12;
+        glow(far[0], far[1], r, '255,74,62', 0.85 * fa); glow(near[0], near[1], r, '96,255,160', 0.8 * fa);
+        if (strobe) { glow(near[0], near[1], r * 2, '255,255,255', fa); glow(far[0], far[1], r * 2, '255,255,255', fa); glow(tail[0], tail[1], r * 1.5, '255,255,255', 0.9 * fa); }
+        if (beacon) glow(belly[0], belly[1], r * 1.6, '255,64,52', 0.9 * fa);
       }
     }
-    if (!P.on && !T.length) plane = null;
+    if (!Pl.on && !T.length) plane = null;
   }
 
-  /* ---------- the sky loop: masked, faded in once it is really playing, paused whenever the hero cannot be seen */
+  /* the sky loop: masked, faded in once it is really playing, paused whenever the sky cannot be seen */
   var maskCrop = null, vid = null, vidOn = false, vidCrop = null;
-  function unmask() { masked = false; maskCrop = null; hero.classList.remove('ht-mask', 'ht-mask--m'); }
+  function unmask() { masked = false; maskCrop = null; ap.classList.remove('ap-mask', 'ap-mask--m'); }
   function loadMask() {
     if (!map || !skyBox) return;
     var crop = map.crop, im = new Image();
-    im.decoding = 'async'; im.crossOrigin = 'anonymous'; /* the same request mode as the CSS mask, so it is fetched once */
-    im.onload = function () {
-      if (!map || crop !== map.crop) return;
-      masked = true; maskCrop = crop;
-      hero.classList.add('ht-mask'); hero.classList.toggle('ht-mask--m', crop);
-      loadVideo();
-    };
+    im.decoding = 'async'; im.crossOrigin = 'anonymous';
+    im.onload = function () { if (!map || crop !== map.crop) return; masked = true; maskCrop = crop; ap.classList.add('ap-mask'); ap.classList.toggle('ap-mask--m', crop); loadVideo(); };
     im.src = skyBox.getAttribute(crop ? 'data-m-phone' : 'data-m-wide');
   }
   function videoFile() {
@@ -217,95 +311,80 @@
     var w = W.innerWidth, big = w >= 1280 || w * Math.min(2, W.devicePixelRatio || 1) >= 1700;
     return skyBox.getAttribute(big ? 'data-v-wide' : 'data-v-mid');
   }
-  function shown() {
-    if (vidOn) return;
-    vidOn = true; hero.classList.add('ht-vid');
-    if (chip) chip.hidden = false;
-  }
+  function shown() { if (vidOn) return; vidOn = true; ap.classList.add('ap-vid'); if (chip) chip.hidden = false; }
   function loadVideo() {
-    if (LITE || !skyBox || !masked || !map || !W.HTMLVideoElement) return;
-    if (vid && vidCrop === map.crop) { if (live()) playVid(); return; } /* already the right crop: keep it */
+    if (LITE || (SLOW && !FINE) || !skyBox || !masked || !map || !W.HTMLVideoElement) return; /* the sky loop: desktop, or a good connection */
+    if (vid && vidCrop === map.crop) { if (running()) playVid(); return; }
     dropVideo();
     var file = videoFile(); if (!file) return;
     var v = d.createElement('video');
-    v.className = 'ht-hero__video';
+    v.className = 'ap__video';
     v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.setAttribute('tabindex', '-1');
     v.disablePictureInPicture = true;
-    v.addEventListener('playing', function () {
-      if (vid !== v) return;
-      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { if (vid === v) shown(); });
-      else setTimeout(function () { if (vid === v) shown(); }, 120);
-    });
+    v.addEventListener('playing', function () { if (vid !== v) return; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { if (vid === v) shown(); }); else setTimeout(function () { if (vid === v) shown(); }, 120); });
     v.addEventListener('error', function () { if (vid === v) dropVideo(); });
-    vid = v; vidCrop = map.crop;
-    v.src = file;
-    skyBox.appendChild(v);
-    playVid();
+    vid = v; vidCrop = map.crop; v.src = file; skyBox.appendChild(v); playVid();
   }
-  function playVid() {
-    if (!vid || !live()) return;
-    var p = vid.play(); if (p && p.catch) p.catch(function () { /* autoplay refused: the photo stays as it is */ });
-  }
+  function playVid() { if (!vid || !running() || !vid.paused) return; var pr = vid.play(); if (pr && pr.catch) pr.catch(function () { /* autoplay refused: the photo stays */ }); }
   function pauseVid() { if (vid && !vid.paused) vid.pause(); }
   function dropVideo() {
     if (!vid) return;
-    try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) { /* already gone */ }
+    try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) { /* gone */ }
     if (vid.parentNode) vid.parentNode.removeChild(vid);
-    vid = null; vidOn = false; vidCrop = null;
-    hero.classList.remove('ht-vid'); if (chip) chip.hidden = true;
+    vid = null; vidOn = false; vidCrop = null; ap.classList.remove('ap-vid'); if (chip) chip.hidden = true;
   }
 
-  /* ---------- one loop for the birds and the plane; the video follows the same rules */
+  /* one loop for the birds and the plane; the video follows the same rules */
   var run = true, inView = true, last = 0, raf = 0;
-  function live() { return run && inView && !d.hidden && !!map; }
-  function paint(dt) { if (!map) return; ctx.clearRect(0, 0, bw, bh); birds(dt); planeStep(dt); }
+  function skyVisible() { return !LIVE || P < 0.5; }
+  function running() { return run && inView && !d.hidden && !!map && skyVisible(); }
+  function paint(dt) { if (!map || !ctx) return; ctx.clearRect(0, 0, bw, bh); birds(dt); planeStep(dt); }
   function frame(t) {
-    raf = 0; if (!live()) return;
+    raf = 0; if (!running()) { last = 0; return; }
     var dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t; clock += dt;
-    paint(dt);
-    raf = requestAnimationFrame(frame);
+    paint(dt); raf = requestAnimationFrame(frame);
   }
-  function go() {
-    if (live()) { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } playVid(); }
-    else pauseVid();
-  }
+  function sky() { if (running()) { if (!raf && ctx) { last = 0; raf = requestAnimationFrame(frame); } playVid(); } else pauseVid(); }
 
-  /* ---------- depth: the photo follows the cursor by a few pixels (not while paused) and eases in 6% closer as the
-     hero scrolls away; --ht-p (0 to 1) lets the stylesheet lift and fade the copy on wide screens */
-  var tx = 0, ty = 0, cx = 0, cy = 0, moving = 0;
-  function depth() {
-    moving = 0;
+  /* ============================================================ the pointer: lean, light, letters */
+  var leaning = 0;
+  function lean() {
+    leaning = 0;
     cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
-    var r = hero.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height * 0.8)));
-    hero.style.setProperty('--ht-p', p.toFixed(4));
-    plate.style.transform = 'translate3d(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px,0) scale(' + (1 + p * 0.06).toFixed(4) + ')';
-    if (Math.abs(tx - cx) > 0.05 || Math.abs(ty - cy) > 0.05) moving = requestAnimationFrame(depth);
+    if (LIVE) render(); else plate.style.transform = 'translate3d(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px,0)';
+    if (Math.abs(tx - cx) > 0.05 || Math.abs(ty - cy) > 0.05) leaning = requestAnimationFrame(lean);
   }
-  function kickDepth() { if (!moving) moving = requestAnimationFrame(depth); }
-  if (FINE) hero.addEventListener('pointermove', function (e) {
-    if (!run) return;
-    var r = hero.getBoundingClientRect(); tx = ((e.clientX - r.left) / r.width - 0.5) * -10; ty = ((e.clientY - r.top) / r.height - 0.5) * -6; kickDepth();
-  });
-  W.addEventListener('scroll', function () { if (W.scrollY < W.innerHeight * 1.6) kickDepth(); }, { passive: true });
+  function kickLean() { if (!leaning) leaning = requestAnimationFrame(lean); }
+  var host = LIVE ? stage : ext;
+  if (FINE && host) {
+    host.addEventListener('pointermove', function (e) {
+      if (!run) return;
+      var r = host.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+      if (!LIVE || P < 0.2) { tx = (fx - 0.5) * -12; ty = (fy - 0.5) * -7; kickLean(); }
+      if (warm) { warm.style.setProperty('--wx', (fx * 100).toFixed(1) + '%'); warm.style.setProperty('--wy', (fy * 100).toFixed(1) + '%'); }
+      if (!ap.classList.contains('is-warm')) ap.classList.add('is-warm');
+    }, { passive: true });
+    host.addEventListener('pointerleave', function () { ap.classList.remove('is-warm'); tx = 0; ty = 0; kickLean(); });
+  }
 
-  /* ---------- the heading: letters near the cursor lift a little and warm toward gold, and a soft light crosses the
-     words as the cursor arrives. site.js has already split the letters (the words stay whole for screen readers). */
+  /* the heading: letters near the cursor lift a little and warm toward gold, and a soft light crosses the words as the
+     cursor arrives (the letters are split in the markup; the words stay whole for screen readers) */
   function heading() {
     if (!h1 || !FINE) return null;
+    h1.classList.add('is-js');
     var L = [], op = null, fs = 100, wide = 1, lo = 0, near = false, ex = 0, ey = 0, sweep = -1, cool = 0, hr = 0, tl = 0;
-    function measure() {
-      var cl = h1.querySelectorAll('.cl'); L = []; if (!cl.length) return;
+    function measureL() {
+      var cl = h1.querySelectorAll('.ap-l'); L = []; if (!cl.length) return;
       op = cl[0].offsetParent; fs = parseFloat(getComputedStyle(h1).fontSize) || 100;
       var a = 1e9, b = -1e9;
       L = Array.prototype.map.call(cl, function (el) {
-        if (!el.hasAttribute('data-ch')) el.setAttribute('data-ch', el.textContent);
         var o = { el: el, l: el.offsetLeft, w: el.offsetWidth || 1, x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight * 0.55, p: 0, k: '' };
         a = Math.min(a, o.l); b = Math.max(b, o.l + o.w); return o;
       });
       lo = a; wide = Math.max(1, b - a);
     }
-    function tick(t) {
+    function step(t) {
       hr = 0;
       var dt = tl ? Math.min(0.05, (t - tl) / 1000) : 0.016; tl = t;
       var R = fs * 0.62, k = 1 - Math.exp(-dt * 11), busy = false, sx = null, env = 0;
@@ -322,57 +401,50 @@
         var key = o.p.toFixed(3) + '|' + s.toFixed(2) + '|' + c.toFixed(2) + '|' + g.toFixed(2);
         if (key !== o.k) { o.k = key; o.el.style.setProperty('--hl-p', o.p.toFixed(3)); o.el.style.setProperty('--hl-s', s.toFixed(2)); o.el.style.setProperty('--hl-c', c.toFixed(2)); o.el.style.setProperty('--hl-g', g.toFixed(2)); }
       });
-      if (busy) hr = requestAnimationFrame(tick); else tl = 0;
+      if (busy) hr = requestAnimationFrame(step); else tl = 0;
     }
-    function kick() { if (!hr) { tl = 0; hr = requestAnimationFrame(tick); } }
-    hero.addEventListener('pointermove', function (e) {
-      if (!run) return;
-      if (!L.length) measure(); if (!L.length || !op) return;
+    function kick() { if (!hr) { tl = 0; hr = requestAnimationFrame(step); } }
+    var zone = host || ap;
+    zone.addEventListener('pointermove', function (e) {
+      if (!run || (LIVE && P > 0.08)) { if (near) { near = false; kick(); } return; }
+      if (!L.length) measureL(); if (!L.length || !op) return;
       var r = op.getBoundingClientRect(), hb = h1.getBoundingClientRect(), m = fs * 0.9, was = near;
       near = e.clientX > hb.left - m && e.clientX < hb.right + m && e.clientY > hb.top - m && e.clientY < hb.bottom + m;
       ex = e.clientX - r.left - op.clientLeft; ey = e.clientY - r.top - op.clientTop;
       if (near || was) kick();
-    });
-    hero.addEventListener('pointerleave', function () { if (near) { near = false; kick(); } });
+    }, { passive: true });
+    zone.addEventListener('pointerleave', function () { if (near) { near = false; kick(); } });
     h1.addEventListener('pointerenter', function (e) {
       if (!run || e.pointerType === 'touch') return;
-      if (!L.length) measure();
+      if (!L.length) measureL();
       var now = Date.now(); if (L.length && sweep < 0 && now > cool) { sweep = 0; cool = now + 2600; kick(); }
     });
-    var mt; W.addEventListener('resize', function () { clearTimeout(mt); mt = setTimeout(function () { if (L.length) measure(); }, 150); });
-    if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { if (L.length) measure(); });
-    /* paused: the letters settle at once, and until play only the still colour change (home-top.css) is left */
+    var mt; W.addEventListener('resize', function () { clearTimeout(mt); mt = setTimeout(function () { if (L.length) measureL(); }, 150); });
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { if (L.length) measureL(); });
     return function () {
       if (hr) { cancelAnimationFrame(hr); hr = 0; } tl = 0; near = false; sweep = -1;
       L.forEach(function (o) { o.p = 0; o.k = ''; ['--hl-p', '--hl-s', '--hl-c', '--hl-g'].forEach(function (v) { o.el.style.removeProperty(v); }); });
     };
   }
-
   var settle = heading();
-  /* paused by the button (or reduced motion switched on with the page open): ht-still on the hero, the ticker held */
-  function hush(on) {
-    hero.classList.toggle('ht-still', on);
-    if (ticker) ticker.classList.toggle('is-held', on);
-    if (on) { tx = 0; ty = 0; kickDepth(); if (settle) settle(); }
-  }
 
-  /* ---------- pause: the button, off screen, a hidden tab */
-  if ('IntersectionObserver' in W) new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; go(); }).observe(hero);
-  d.addEventListener('visibilitychange', go);
+  /* pause: the button, off screen, a hidden tab */
+  function hush(on) {
+    ap.classList.toggle('ap-still', on);
+    if (ticker) ticker.classList.toggle('is-held', on);
+    if (on) { tx = 0; ty = 0; kickLean(); ap.classList.remove('is-warm'); if (settle) settle(); }
+  }
+  if ('IntersectionObserver' in W) new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; sky(); }).observe(LIVE ? stage : ext);
+  d.addEventListener('visibilitychange', sky);
   if (btn) {
     btn.hidden = false;
-    btn.addEventListener('click', function () {
-      run = !run; hush(!run);
-      if (lab) lab.textContent = run ? 'Pause motion' : 'Play motion';
-      go();
-    });
+    btn.addEventListener('click', function () { run = !run; hush(!run); if (lab) lab.textContent = run ? 'Pause motion' : 'Play motion'; sky(); });
   }
-  var onRM = function (e) { if (!e.matches) return; run = false; hush(true); ctx.clearRect(0, 0, bw, bh); dropVideo(); if (btn) btn.hidden = true; };
+  var onRM = function (e) { if (!e.matches) return; run = false; hush(true); if (ctx) ctx.clearRect(0, 0, bw, bh); dropVideo(); if (btn) btn.hidden = true; if (LIVE) teardown(); plate.removeAttribute('style'); };
   if (RMQ.addEventListener) RMQ.addEventListener('change', onRM); else if (RMQ.addListener) RMQ.addListener(onRM);
 
   /* start: birds and plane once the photo is in; the mask and the video only after the page has loaded and gone quiet,
-     so the photo stays the first and largest thing painted. Another file (the phone crop, or back) means another mask
-     and another video. */
+     so the photo stays the first and largest thing painted */
   var started = false;
   function later(fn) {
     var idle = function () { (W.requestIdleCallback || function (f) { return setTimeout(f, 300); })(fn, { timeout: 2500 }); };
@@ -381,11 +453,11 @@
   function refresh() {
     var was = map && map.crop; size();
     if (!started) return;
-    if (was !== map.crop || (masked && maskCrop !== map.crop)) { unmask(); dropVideo(); loadMask(); }
+    if (was !== (map && map.crop) || (masked && maskCrop !== (map && map.crop))) { unmask(); dropVideo(); loadMask(); }
   }
   function start() {
-    if (!started) { size(); started = true; later(loadMask); go(); kickDepth(); return; }
-    refresh(); go();
+    if (!started) { size(); started = true; later(loadMask); sky(); return; }
+    refresh(); sky();
   }
   img.addEventListener('load', start);
   if (img.complete && img.naturalWidth) start();
@@ -394,9 +466,6 @@
   /* for tests: start a plane now; read the state */
   W.__hero = {
     plane: function (y, climb) { if (!map) return false; if (plane && plane.on) return true; plane = null; return launch(y, climb); },
-    state: function () {
-      var at = plane && plane.on && map ? px(plane.x, yPlane(plane, plane.x)).map(Math.round) : null;
-      return { run: run, live: live(), masked: masked, crop: !!(map && map.crop), video: vid ? vid.currentSrc || vid.src : '', videoOn: vidOn, playing: !!(vid && !vid.paused), plane: !!(plane && plane.on), at: at, clock: +clock.toFixed(2) };
-    },
+    state: function () { return { live: LIVE, p: +P.toFixed(4), tall: tall, run: run, sky: running(), masked: masked, crop: !!(map && map.crop), video: vid ? vid.currentSrc || vid.src : '', videoOn: vidOn, plane: !!(plane && plane.on) }; },
   };
 })();
