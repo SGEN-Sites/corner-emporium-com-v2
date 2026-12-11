@@ -1420,10 +1420,34 @@ html.no-js .ap-ticker ul[aria-hidden]{display:none}
   .in-card__sweep{display:none}
 }
 
+/* motion-rest.css: the site's endless ambient loops rest five seconds after the last scroll (WCAG 2.2.2 Pause, Stop,
+   Hide). scripts/components/03-rest.js puts .fx-rest on <html> then and takes it off on the next scroll, so each loop
+   freezes where it is and picks up from there. One selector per loop: a new endless loop belongs in this list.
+   Not here on purpose: the page loader (.ldr__arc, .ldr__glow) and the menu's loading lamp (.sp-frame__shade) show
+   progress; the walk-in's lamp glows (.ap-glow, ap-rest in hero.js) and the home band's bob (.hk__bob, is-rest in
+   02-home-fx.js) have their own rests; the walk-in's sky video has its own Pause motion button.
+   The gate emblem runs two animations, the switch-on and then the glow. Only the glow rests, so the sign can never
+   freeze dark halfway through switching on. */
+html.fx-rest .status__dot,
+html.fx-rest [data-float],
+html.fx-rest .sy__arrow .ic,
+html.fx-rest .ct-case__float,
+html.fx-rest .ap-ticker__track,
+html.fx-rest .in-card,
+html.fx-rest .in-card__sweep,
+html.fx-rest .in__shadow,
+html.fx-rest .sp-chead__light,
+html.fx-rest .st-pin::after,
+html.fx-rest .vl-mp__walk,
+html.fx-rest .vl-mp__pulse,
+html.fx-rest .rv-marq__track{animation-play-state:paused!important}
+html.fx-rest .gate__emblem{animation-play-state:running,paused!important}
+
 /* our-story.css: /our-story/, V2 "Golden Hour" (owner: STORY, docs/v2-direction.md). Markup: pages/our-story.mjs.
    Behaviour: scripts/components/our-story.js.
-   The opening is soot with brick light; the years hang along a lamp-lit wall (cream ledger cards for the ink plates, a gold
-   numeral in lamp light for 2018, gold-edged frames for the client's photos); the close is cream with a navy sign plate.
+   The opening is soot with brick light; the years run along a lamp-lit wall, each year's ink drawing straight on the wall
+   (round 4: the home page's Seven years drawings, no cards, the words overlapping the drawing a little; navy ink shown
+   inverted as pale gold on this dark wall), Today in a gold-edged frame; the close is cream with a navy sign plate.
    Base rules are the stacked story (no JavaScript, reduced motion, phones, short screens). .os-run.is-live (set by the
    script on wide screens) turns the years into a sideways run inside a sticky screen. Only transform and opacity move.
    Brand marks are used as supplied: moved, scaled or faded, never redrawn. New tokens carry fallbacks. */
@@ -1467,23 +1491,21 @@ html.no-js .ap-ticker ul[aria-hidden]{display:none}
 .os-h{margin-top:14px;font:400 clamp(34px,4.4vw,70px)/.98 var(--fd);letter-spacing:.01em;text-wrap:balance;color:var(--txt)}
 .os-p{margin-top:18px;max-width:34rem;font:400 clamp(17px,1.3vw,20px)/1.6 var(--fb);color:var(--soft)}
 
-/* paper: a cream ledger card on the wall, the ink plate on the left */
-.os-pn--paper .os-pn__card{padding:clamp(26px,3.4vw,52px);border-radius:var(--r,10px);background:linear-gradient(176deg,var(--card,#FFFFFF),var(--paper,#F3F5FA));color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px rgba(240,211,83,.26),0 44px 80px -40px rgba(0,0,0,.9)}
-.os-pn--paper .os-when{color:var(--navy)}
-.os-pn--paper .os-h{color:var(--navy)}
-.os-pn--paper .os-p{color:var(--inks)}
+/* ink: the year's drawing straight on the wall, no card, the words on the right overlapping it a little (--os-ov). The
+   files are the home page's navy ink on a transparent ground; inverted, the navy reads as a pale gold (#E9E0A5) under
+   the lamps. Where the words overlap, the drawing fades to 22% (then back to full over the next --os-ov), so the
+   lines under the text stay dark enough for body-text contrast even without the text's dark halo. */
+.os-pn--ink{--os-ov:clamp(28px,4vw,72px)}
+.os-pn--ink .os-pn__card{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0}
 .os-plate{position:relative;display:grid;place-items:center;margin:0}
+.os-pn--ink .os-plate{place-items:center end;-webkit-mask-image:linear-gradient(270deg,rgba(0,0,0,.22) var(--os-ov),#000 calc(var(--os-ov) * 2));mask-image:linear-gradient(270deg,rgba(0,0,0,.22) var(--os-ov),#000 calc(var(--os-ov) * 2))}
 .os-plate__pic,.os-plate__pic img{display:block}
-.os-plate__pic img{width:auto;max-width:100%;height:auto;max-height:min(50vh,440px)}
-
-/* (the card's own ::before/::after are left free for the shared .flr fleuron corners) */
-
-/* 2018: a gold numeral in a pool of lamp light, the tulip above it */
-.os-gold{position:relative;isolation:isolate;display:grid;place-items:center;min-height:clamp(260px,34vw,500px)}
-.os-gold__pool{position:absolute;z-index:-1;left:50%;top:52%;width:min(120%,620px);aspect-ratio:1;border-radius:50%;translate:-50% -50%;background:radial-gradient(closest-side,rgba(240,211,83,.3),rgba(240,211,83,.13) 48%,rgba(240,211,83,0) 74%)}
-.os-gold__tulip{position:absolute;left:50%;top:4%;width:clamp(96px,10vw,150px);height:auto;translate:-50% 0;filter:drop-shadow(0 0 20px rgba(240,211,83,.45))}
-.os-gold__num{display:block;margin-top:clamp(40px,5vw,72px);font:400 clamp(110px,16vw,280px)/.8 var(--fd);letter-spacing:.01em;color:var(--gold);text-shadow:0 0 60px rgba(240,211,83,.38),0 0 2px rgba(246,224,138,.6)}
-.os-pn--gold .os-p{color:var(--soft)}
+.os-plate__pic img{width:auto;max-width:100%;height:auto;max-height:min(50vh,440px);filter:invert(1) drop-shadow(0 0 18px rgba(240,211,83,.14))}
+.os-pn--ink .os-pn__copy{position:relative;z-index:1;margin-left:calc(-1 * var(--os-ov))}
+.os-pn--ink .os-h,.os-pn--ink .os-p{text-shadow:0 0 .08em var(--night),0 0 .35em rgba(10,14,48,.9)}
+/* the year painted on the wall stays over the drawing, never behind the words (no card covers it any more: at full size
+   the 2026 numeral put the gold label on its own gold outline, 2.73:1). Phones and the run size it themselves. */
+@media (min-width:43.75em){.os-pn--ink .os-pn__num{font-size:clamp(96px,12vw,200px)}}
 
 /* photos: the client's own pictures in a gold-edged frame on the wall */
 .os-pn--photo .os-pn__card{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:end}
@@ -1529,11 +1551,12 @@ html.no-js .ap-ticker ul[aria-hidden]{display:none}
   .os-open__fig{justify-self:center;width:min(86%,420px)}
   .os-open__tulip{left:-9%;width:38%}
   .os-pn{padding-inline:var(--gut)}
-  .os-pn__card,.os-pn--photo .os-pn__card{grid-template-columns:1fr;gap:24px}
+  .os-pn__card,.os-pn--photo .os-pn__card,.os-pn--ink .os-pn__card{grid-template-columns:1fr;gap:24px}
+  .os-pn--ink .os-plate{place-items:center;-webkit-mask-image:none;mask-image:none}
+  .os-pn--ink .os-pn__copy{margin-left:0}
   .os-pn__num{position:relative;top:auto;left:auto;right:auto;bottom:auto;display:block;margin:0 0 -.34em -.04em;font-size:clamp(96px,30vw,150px)}
   .os-pn--photo .os-pn__num{margin:0 0 -.3em auto;text-align:right}
   .os-plate__pic img{max-height:42vh}
-  .os-gold{min-height:0;padding-top:24px}
   .os .row-btns{display:grid}.os .row-btns .btn{width:100%}
   .os-visit{padding:28px 22px}
 }
@@ -1554,8 +1577,7 @@ html.no-js .ap-ticker ul[aria-hidden]{display:none}
   .os-run.is-live .os-run__track{position:relative;z-index:1;display:flex;align-items:center;gap:clamp(72px,9vw,180px);width:max-content;height:100%;padding:calc(var(--hh) + 20px) max(var(--os-x),(100vw - min(84vw,1200px)) / 2) 104px var(--os-x);will-change:transform}
   .os-run.is-live .os-pn{flex:none;padding:0;scroll-margin:0}
   .os-run.is-live .os-pn+.os-pn{padding-top:0}
-  .os-run.is-live .os-pn--paper{width:min(76vw,1040px)}
-  .os-run.is-live .os-pn--gold{width:min(72vw,980px)}
+  .os-run.is-live .os-pn--ink{width:min(76vw,1040px)}
   .os-run.is-live .os-pn--photo{width:min(84vw,1200px)}
   .os-run.is-live .os-pn{transition:filter .7s var(--ease)}
   .os-run.is-live .os-pn:not(.is-on){filter:brightness(.72) saturate(.85)}
@@ -1578,8 +1600,8 @@ html.no-js .ap-ticker ul[aria-hidden]{display:none}
   /* narrower wide screens: each card stacks its picture over its words */
   .os-run.is-live .os-pn__card,.os-run.is-live .os-pn--photo .os-pn__card{grid-template-columns:1fr;gap:20px}
   .os-run.is-live .os-plate__pic img{max-height:30vh}
-  .os-run.is-live .os-gold{min-height:0}
-  .os-run.is-live .os-gold__num{font-size:clamp(96px,14vw,160px)}
+  .os-run.is-live .os-pn--ink .os-plate{place-items:center;-webkit-mask-image:none;mask-image:none}
+  .os-run.is-live .os-pn--ink .os-pn__copy{margin-left:0}
   .os-run.is-live .os-rail__mark em{display:none}
 }
 

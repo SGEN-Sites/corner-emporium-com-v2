@@ -892,6 +892,31 @@
 })();
 
 ;
+/* 03-rest.js: the site's endless ambient loops rest five seconds after the last scroll (WCAG 2.2.2 Pause, Stop, Hide).
+   It puts the class fx-rest on <html> five seconds after the page starts and five seconds after each scroll; the next
+   scroll takes it off at once, so every loop picks up where it stopped. The pause rules live in
+   styles/components/motion-rest.css, one selector per loop. The walk-in's lamp glows and dust (ap-rest, hero.js) and the
+   home band's bob (is-rest, 02-home-fx.js) keep their own rests, and the walk-in's sky video keeps its own Pause motion
+   button. Loading indicators keep moving. Without this script nothing rests, and nothing is ever hidden: a paused loop
+   stays on screen exactly as it was. */
+(function () {
+  'use strict';
+  var root = document.documentElement, timer = 0, resting = false;
+  function rest() {
+    if (resting) return;
+    resting = true;
+    root.classList.add('fx-rest');
+  }
+  function wake() {
+    if (resting) { resting = false; root.classList.remove('fx-rest'); }
+    clearTimeout(timer);
+    timer = setTimeout(rest, 5000);
+  }
+  wake();
+  window.addEventListener('scroll', wake, { passive: true });
+})();
+
+;
 /* home-middle.js (V2 Golden Hour, owner HOME-B): the "Seven years" rail and its ink drawings.
    Seven years ([data-sy]): on screens 900 px and wider, with motion allowed, the rail pins (CSS, .is-live) for as much
    scroll as it is wider than the screen and slides sideways with the scroll; the year nearest its reading point is lit
