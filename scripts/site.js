@@ -324,10 +324,583 @@
 })();
 
 ;
-/* home-middle.js (V2 Golden Hour, owner HOME-B): the "Seven years" rail.
+/* 01-alive.js: the site-wide "alive" layer (V2 Golden Hour, docs/v2-direction.md). Runs after 00-fx.js in the bundle;
+   its styles are in styles/components/alive.css (every class here starts with al-).
+   - reading progress: a gold hairline fills left to right along the header's bottom edge, and along the top of the
+     screen while the header is hidden (00-fx.js hides it on the way down)
+   - back to top: a round navy plate with a gold ring that fills with the page. It waits until the first screen (on the
+     home page, the walk-in) is behind, stands above the quick-actions bar whenever the bar is up, steps aside while the
+     footer's legal text passes under it, and hands focus to the skip target once the page is back at the top
+   - [data-marquee]: runs faster while the page scrolls down and backwards while it scrolls up, then eases back to its own
+     pace (Web Animations playbackRate on the existing CSS animation; left alone while .is-paused or .is-held)
+   - [data-lit]: the words of a statement light up in reading order as it passes through the middle of the screen
+   - the footer: "Worth finding." switches on letter by letter like the sign, and the gold tulip above it gets a halo
+   - a gold glint runs once along the top edge of each dark band as it arrives
+   One requestAnimationFrame loop drives all of it, woken by passive scroll listeners. Every position is measured on load,
+   resize, font load and size changes, never while scrolling; IntersectionObserver keeps off-screen work out; nothing runs
+   in a hidden tab. Only transforms and opacity change (through CSS variables). Without this script, and under reduced
+   motion, every word and letter is lit and nothing moves. */
+(function () {
+  'use strict';
+  var W = window, d = document, H = d.documentElement, B = d.body;
+  if (!B || !W.requestAnimationFrame || !W.matchMedia) return;
+  var RM = W.matchMedia('(prefers-reduced-motion: reduce)');
+  var IO = 'IntersectionObserver' in W;
+  var $ = function (s, r) { return (r || d).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
+  var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  // frame-rate independent easing toward a target (tau in ms)
+  var ease = function (cur, to, dt, tau) { return cur + (to - cur) * (1 - Math.exp(-dt / tau)); };
+  var still = RM.matches; // decided once: under reduced motion nothing is split and nothing moves
+
+  var hdr = $('[data-hdr]'), bar = $('[data-bar]'), ftr = $('.ftr'), hero = $('[data-hero]');
+  var sy = W.scrollY, lastSy = sy, vh = W.innerHeight, vw = H.clientWidth, maxS = 0, raf = 0, lastT = 0, need = true;
+
+  /* ---------- 1. reading progress: decorative, placed right after the header so CSS can follow its hidden state */
+  var prog = d.createElement('div');
+  prog.className = 'al-prog' + (hdr ? '' : ' al-prog--top');
+  prog.setAttribute('aria-hidden', 'true');
+  prog.innerHTML = '<span class="al-prog__fill"></span><span class="al-prog__run"><span class="al-prog__head"></span></span>';
+  if (hdr && hdr.parentNode) hdr.parentNode.insertBefore(prog, hdr.nextSibling); else B.insertBefore(prog, B.firstChild);
+
+  /* ---------- 2. back to top: after the footer in the tab order, before the quick-actions bar */
+  var btt = d.createElement('button');
+  btt.type = 'button';
+  btt.className = 'al-top';
+  btt.setAttribute('aria-label', 'Back to top');
+  btt.innerHTML = '<span class="al-top__ring" aria-hidden="true"><span class="al-top__h al-top__h--r"><span></span></span><span class="al-top__h al-top__h--l"><span></span></span></span>' +
+    '<svg class="al-top__ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5.6M6 11.4l6-6 6 6"/></svg>';
+  if (ftr && ftr.parentNode) ftr.parentNode.insertBefore(btt, ftr.nextSibling); else B.appendChild(btt);
+  var bttOn = false, bttLift = -1, bttB = 16, bttR = 16, bttS = 44, barRest = 0, legal = null, showAt = 0, going = 0;
+  var barUp = function () { return !!bar && bar.classList.contains('is-on') && !bar.classList.contains('is-off'); };
+  // the page is back at the top: focus goes where the skip link points (#main), without another scroll
+  function arrive() {
+    going = 0;
+    var s = $('.skip'), id = s && s.hash ? decodeURIComponent(s.hash.slice(1)) : 'main', t = d.getElementById(id) || $('main');
+    if (!t) return;
+    if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+    try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); }
+  }
+  btt.addEventListener('click', function () {
+    var smooth = !RM.matches;
+    try { W.scrollTo({ top: 0, left: 0, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { W.scrollTo(0, 0); }
+    if (!smooth || W.scrollY <= 1) arrive(); else { going = Date.now(); wake(); }
+  });
+  if (bar && 'MutationObserver' in W) new MutationObserver(wake).observe(bar, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- 3. marquees that answer the scroll */
+  var mqs = still ? [] : $$('[data-marquee]').map(function (el) { return { el: el, an: null, vis: !IO, rate: 1 }; });
+  var vel = 0, rate = 1;
+  // the looping CSS animations inside (the track), found once and again if the browser replaced them
+  function anims(m) {
+    if (!m.an) {
+      m.an = [];
+      try {
+        (m.el.getAnimations ? m.el.getAnimations({ subtree: true }) : []).forEach(function (a) {
+          var t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+          if (t && t.iterations === Infinity && t.duration > 0) m.an.push(a);
+        });
+      } catch (e) { m.an = []; }
+    }
+    return m.an;
+  }
+  var held = function (m) { return m.el.classList.contains('is-paused') || m.el.classList.contains('is-held'); };
+  function setRate(m, r) {
+    var lost = false;
+    anims(m).forEach(function (a) {
+      if (a.playState === 'idle') { lost = true; return; }
+      if (r < 0) {
+        // running backwards: keep a few whole loops of room before the start so it never runs out (whole loops, so the
+        // band does not jump)
+        var tm = a.effect.getComputedTiming().duration, ct = a.currentTime, del = a.effect.getTiming().delay || 0;
+        if (typeof ct === 'number' && ct >= del && ct < del + tm * 4) a.currentTime = ct + tm * 8;
+      }
+      if (Math.abs(a.playbackRate - r) > 0.001) a.playbackRate = r;
+    });
+    if (lost) m.an = null;
+  }
+  function calmAll() { vel = 0; rate = 1; mqs.forEach(function (m) { if (m.rate !== 1) { m.rate = 1; setRate(m, 1); } }); }
+
+  /* ---------- 4. [data-lit]: words in their own spans, at runtime only. No aria-hidden and no copy: the paragraph
+     still reads as one ordinary text. */
+  function words(el) {
+    var tw = d.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), nodes = [], n = 0, t;
+    while ((t = tw.nextNode())) nodes.push(t);
+    nodes.forEach(function (tn) {
+      var p = tn.parentNode;
+      if (!p || (p.closest && p.closest('.sr-only,[aria-hidden="true"],script,style'))) return;
+      var frag = d.createDocumentFragment(), any = false;
+      tn.nodeValue.split(/(\s+)/).forEach(function (s) {
+        if (!s) return;
+        if (/^\s+$/.test(s)) { frag.appendChild(d.createTextNode(s)); return; }
+        var w = d.createElement('span'); w.className = 'al-w'; w.style.setProperty('--i', n++); w.textContent = s;
+        frag.appendChild(w); any = true;
+      });
+      if (any) p.replaceChild(frag, tn);
+    });
+    return n;
+  }
+  var lits = still ? [] : $$('[data-lit]').map(function (el) {
+    var n = words(el);
+    el.style.setProperty('--n', n);
+    el.classList.add('al-lit');
+    return { el: el, vis: !IO, s0: 0, s1: 1, cur: -1, set: -1, v: '--lp' };
+  }).filter(function (o) { return +o.el.style.getPropertyValue('--n') > 0; });
+
+  /* ---------- 5. the footer's line switches on like the sign: the letters are aria-hidden, one sr-only copy reads */
+  var line = ftr && $('.ftr__line', ftr), mark = line && line.parentNode, foot = null;
+  if (line && mark && !still && /\S/.test(line.textContent)) {
+    var said = line.textContent.replace(/\s+/g, ' ').trim(), sign = d.createElement('span'), k = 0, tw2, tn2, list = [];
+    sign.className = 'al-sign';
+    sign.setAttribute('aria-hidden', 'true');
+    while (line.firstChild) sign.appendChild(line.firstChild);
+    tw2 = d.createTreeWalker(sign, NodeFilter.SHOW_TEXT, null);
+    while ((tn2 = tw2.nextNode())) list.push(tn2);
+    list.forEach(function (tn) {
+      var frag = d.createDocumentFragment();
+      tn.nodeValue.split(/(\s+)/).forEach(function (s) {
+        if (!s) return;
+        if (/^\s+$/.test(s)) { frag.appendChild(d.createTextNode(s)); return; }
+        var wd = d.createElement('span'); wd.className = 'al-wd';
+        Array.from(s).forEach(function (ch) {
+          var l = d.createElement('span'); l.className = 'al-l'; l.setAttribute('data-c', ch); l.style.setProperty('--i', k++); l.textContent = ch;
+          wd.appendChild(l);
+        });
+        frag.appendChild(wd);
+      });
+      tn.parentNode.replaceChild(frag, tn);
+    });
+    var sr = d.createElement('span'); sr.className = 'sr-only'; sr.textContent = said;
+    line.appendChild(sr); line.appendChild(sign);
+    line.style.setProperty('--n', k);
+    line.classList.add('al-on');
+    foot = { el: mark, vis: !IO, s0: 0, s1: 1, cur: -1, set: -1, v: '--al-f' };
+  }
+  var scrubs = foot ? lits.concat([foot]) : lits;
+
+  /* ---------- 6. a glint along the top edge of each dark band, once, as it arrives (skipped when on screen at load) */
+  function darkBand(el) {
+    var cs = getComputedStyle(el);
+    if (cs.position === 'static' || cs.display === 'none') return false;
+    var cols = (cs.backgroundColor + ' ' + cs.backgroundImage).match(/rgba?\([^)]*\)/g) || [], dark = 0, light = 0;
+    cols.forEach(function (c) {
+      var v = c.replace(/[^\d.,]/g, '').split(',').map(Number);
+      if (v.length > 3 && v[3] < 0.9) return; // see-through layers do not decide the ground
+      if ((0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255 < 0.22) dark++; else light++;
+    });
+    return dark > 0 && light === 0;
+  }
+  if (!still && IO) {
+    var main = $('main'), bands = [];
+    if (main) Array.prototype.forEach.call(main.children, function (c) {
+      // top-level grounds only; a plain wrapper (no ground of its own) hands over to its children
+      if (darkBand(c)) { bands.push(c); return; }
+      var cs = getComputedStyle(c);
+      if (cs.backgroundImage === 'none' && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor)) Array.prototype.forEach.call(c.children, function (g) { if (darkBand(g)) bands.push(g); });
+    });
+    if (ftr && darkBand(ftr)) bands.push(ftr);
+    bands = bands.filter(function (b) { return b !== hero && !b.matches('.phead,[data-hero]') && b.offsetWidth >= vw - 2; });
+    if (bands.length) {
+      var seen = [];
+      var sio = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          var b = e.target, first = seen.indexOf(b) < 0;
+          if (first) seen.push(b);
+          if (!e.isIntersecting) return;
+          sio.unobserve(b);
+          if (first || e.boundingClientRect.top < 0) return; // on screen at load, or met from below: nothing arrives
+          var g = d.createElement('span'); g.className = 'al-sweep'; g.setAttribute('aria-hidden', 'true');
+          g.addEventListener('animationend', function () { if (g.parentNode) g.parentNode.removeChild(g); });
+          b.insertBefore(g, b.firstChild);
+          W.requestAnimationFrame(function () { g.classList.add('is-on'); });
+        });
+      }, { rootMargin: '0px 0px -14% 0px' });
+      bands.forEach(function (b) { sio.observe(b); });
+    }
+  }
+
+  /* ---------- in view: only what is on (or near) the screen does any work */
+  if (IO) {
+    var tracked = mqs.concat(scrubs);
+    var vio = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        tracked.forEach(function (o) {
+          if (o.el !== e.target) return;
+          o.vis = e.isIntersecting;
+          if (!o.vis && o.rate !== undefined && o.rate !== 1) { o.rate = 1; setRate(o, 1); }
+        });
+      });
+      wake();
+    }, { rootMargin: '25% 0px 25% 0px' });
+    tracked.forEach(function (o) { vio.observe(o.el); });
+  }
+
+  /* ---------- measure: the only place that reads layout */
+  function measure() {
+    need = false;
+    sy = W.scrollY; vh = W.innerHeight; vw = H.clientWidth;
+    maxS = Math.max(0, H.scrollHeight - vh);
+    var heroEnd = hero ? hero.getBoundingClientRect().bottom + sy : 0;
+    // after the first screen; on the home page, once the walk-in has mostly scrolled away (its own controls sit there)
+    showAt = Math.max(vh * 0.9, heroEnd - vh * 0.6);
+    var bs = getComputedStyle(btt);
+    bttB = parseFloat(bs.bottom) || 16; bttR = parseFloat(bs.right) || 16; bttS = btt.offsetHeight || 44;
+    if (bar) barRest = (parseFloat(getComputedStyle(bar).bottom) || 0) + bar.offsetHeight;
+    var lg = ftr && $('.ftr__legal', ftr), r;
+    if (lg) { r = lg.getBoundingClientRect(); legal = { t: r.top + sy, b: r.bottom + sy, l: r.left, r: r.right }; } else legal = null;
+    lits.forEach(function (o) {
+      r = o.el.getBoundingClientRect();
+      var top = r.top + sy;
+      // dim while the statement is below three quarters of the screen, lit once its last line has passed 40%
+      o.s0 = top - vh * 0.75; o.s1 = top + r.height - vh * 0.4;
+    });
+    if (foot) {
+      r = line.getBoundingClientRect();
+      // the sign switches on as the line rises from the foot of the screen to its middle
+      foot.s0 = r.top + sy - vh * 0.98; foot.s1 = r.top + sy - vh * 0.5;
+    }
+    scrubs.forEach(function (o) {
+      if (o.s1 > maxS) o.s1 = maxS; // the page ends first: lit by the bottom of the page
+      if (o.s0 > o.s1 - 80) o.s0 = o.s1 - 80;
+    });
+  }
+
+  /* ---------- the one loop */
+  var pCur = 0, pSet = -1;
+  function step(t, now) {
+    raf = 0;
+    if (d.hidden && !now) return;
+    if (need) measure();
+    var dt = now || !lastT ? 16.7 : clamp(t - lastT, 1, 64), more = false, i, o, v;
+    lastT = now ? 0 : t;
+
+    // 1 + 2: the line and the ring share one number
+    var p = maxS > 1 ? clamp(sy / maxS, 0, 1) : 0;
+    pCur = now || RM.matches ? p : ease(pCur, p, dt, 60);
+    if (Math.abs(pCur - p) < 0.0005) pCur = p; else more = true;
+    if (now || Math.abs(pCur - pSet) > 0.0002) { pSet = pCur; v = pCur.toFixed(4); prog.style.setProperty('--al-p', v); btt.style.setProperty('--al-p', v); }
+
+    // 2: stand above the bar while it is up, never over the legal text, never before the first screen is behind
+    var lift = barUp() ? Math.max(0, Math.round(barRest + 12 - bttB)) : 0;
+    if (lift !== bttLift) { bttLift = lift; btt.style.setProperty('--al-lift', lift + 'px'); }
+    var bTop = vh - bttB - bttS - lift, bBot = vh - bttB - lift, bL = vw - bttR - bttS, bR = vw - bttR;
+    var overLegal = !!legal && bL < legal.r + 8 && bR > legal.l - 8 && bTop < legal.b - sy + 8 && bBot > legal.t - sy - 8;
+    var foc = d.activeElement === btt; // a focused control never vanishes under the keyboard
+    var on = (sy > showAt || foc) && !(overLegal && !foc);
+    if (on !== bttOn) { bttOn = on; btt.classList.toggle('is-on', on); }
+    if (going) {
+      if (sy <= 1) arrive();
+      else if (Date.now() - going > 2500) { if (sy < 40) arrive(); else going = 0; } // a scroll took over: leave focus be
+      else more = true;
+    }
+
+    // 3: marquees. Scroll speed in px/ms, smoothed; down runs faster, up runs backwards (twice the gain, so an ordinary
+    // scroll up mirrors the same scroll down); 1 at rest on both sides, so it eases back with no jump
+    if (mqs.length) {
+      var dy = sy - lastSy;
+      lastSy = sy;
+      // a jump (a link, a restored position after a reload) is not a scroll: it gives the band no push
+      if (now || Math.abs(dy) > Math.max(360, vh * 0.6)) dy = 0;
+      vel = ease(vel, dy / dt, dt, 90);
+      var target = RM.matches ? 1 : clamp(1 + vel * (vel < 0 ? 9 : 4.5), -5, 6);
+      rate = ease(rate, target, dt, 160);
+      if (Math.abs(rate - 1) < 0.004 && Math.abs(vel) < 0.0004) { rate = 1; vel = 0; } else more = true;
+      for (i = 0; i < mqs.length; i++) {
+        o = mqs[i];
+        if (!o.vis) continue;
+        v = held(o) ? 1 : Math.round(rate * 100) / 100;
+        if (v !== o.rate) { o.rate = v; setRate(o, v); }
+      }
+    }
+
+    // 4 + 5: statements and the footer sign follow the scroll (a short ease keeps stepped wheels smooth)
+    for (i = 0; i < scrubs.length; i++) {
+      o = scrubs[i];
+      if (!o.vis && !now) continue;
+      var lp = clamp((sy - o.s0) / Math.max(1, o.s1 - o.s0), 0, 1);
+      o.cur = now || o.cur < 0 || RM.matches ? lp : ease(o.cur, lp, dt, 90);
+      if (Math.abs(o.cur - lp) < 0.001) o.cur = lp; else more = true;
+      if (now || Math.abs(o.cur - o.set) > 0.001) { o.set = o.cur; o.el.style.setProperty(o.v, o.cur.toFixed(3)); }
+    }
+
+    if (more) raf = W.requestAnimationFrame(step);
+  }
+  function wake() { if (!raf && !d.hidden) raf = W.requestAnimationFrame(step); }
+  function remeasure() { need = true; wake(); }
+
+  W.addEventListener('scroll', function () { sy = W.scrollY; wake(); }, { passive: true });
+  W.addEventListener('resize', remeasure, { passive: true });
+  W.addEventListener('load', remeasure);
+  d.addEventListener('DOMContentLoaded', remeasure);
+  W.addEventListener('pageshow', function (e) { if (e.persisted) { lastT = 0; sy = lastSy = W.scrollY; remeasure(); } });
+  if (d.fonts) {
+    if (d.fonts.ready) d.fonts.ready.then(remeasure);
+    if (d.fonts.addEventListener) d.fonts.addEventListener('loadingdone', remeasure);
+  }
+  // pinned sections, late images and the live menu change the page's height: measure again whenever it does
+  if ('ResizeObserver' in W) new ResizeObserver(remeasure).observe(B);
+  d.addEventListener('visibilitychange', function () {
+    if (d.hidden) { if (raf) { W.cancelAnimationFrame(raf); raf = 0; } calmAll(); }
+    else { lastT = 0; sy = lastSy = W.scrollY; wake(); }
+  });
+  if (RM.addEventListener) RM.addEventListener('change', function () { if (RM.matches) calmAll(); wake(); });
+  d.addEventListener('focusin', function (e) { if (e.target === btt) wake(); });
+  d.addEventListener('focusout', function (e) { if (e.target === btt) wake(); });
+
+  // first state at once, before the first paint where possible, so nothing flashes lit and then dims
+  step(0, true);
+})();
+
+;
+/* 02-home-fx.js: the home page's motion set-pieces (V2 Golden Hour; docs/v2-direction.md). Runs after site.js and 00-fx.js
+   in the bundle and does nothing on a page without these hooks.
+   - [data-hk]        the kinetic band (components/home-kinetic.mjs, home-fx.css): the two rows of type slide opposite ways
+                      with the scroll, by position plus a little velocity (eased; a fast scroll also leans them a few
+                      degrees), and each floating product and tulip moves at its own depth; the CSS bob runs only while the
+                      band is on screen (.is-on) and holds if the walk-in's Pause motion button was pressed (.ap-still)
+   - [data-pk-seq]    the three pickup steps (pickup-steps.mjs/.css) light up in turn as the list passes through the screen:
+                      the gold line fills from badge to badge and each badge switches on (glow, a small pop); scroll-linked,
+                      so it runs back on the way up. Across on wide screens; on phones the line runs down and each badge
+                      lights as it crosses a line two thirds down the screen
+   - [data-vs-route]  the home map's dotted walking lines draw themselves along their path when the map comes into view
+                      (each line is masked by a copy of its own path, drawn with stroke-dashoffset), and the stack pin pings
+                      once; once the map has left the screen it draws again the next time it comes back
+   - [data-rv-stars]  the five review stars fill one by one, a gold sweep, as the 5.0 counts up (the count is site.js's
+                      [data-count], 400 ms; this file only holds the figure's width while it counts, so nothing shifts)
+   One requestAnimationFrame loop, running only while something on screen needs it; passive scroll listeners; geometry read
+   on load, resize, font load, page-height change and when a piece comes into view, never in the scroll path; transforms
+   and opacity only (plus the route mask's stroke-dashoffset). Pauses off screen and in a hidden tab. Under reduced motion
+   it does nothing: the markup is every piece's final state (rows composed, steps lit, route drawn, stars full), and the
+   stylesheets hold those states if the setting changes while the page is open. */
+(function () {
+  'use strict';
+  var W = window, d = document;
+  var RM = W.matchMedia('(prefers-reduced-motion: reduce)');
+  if (RM.matches || !('IntersectionObserver' in W) || !W.requestAnimationFrame) return;
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
+  var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  var num = function (el, a, def) { var v = parseFloat(el.getAttribute(a)); return isNaN(v) ? def : v; };
+  // the page position of an element, ignoring transforms (the steps scale and the reveal lifts; neither should count)
+  var pageTop = function (el) { var y = 0; for (var n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+  var NS = 'http://www.w3.org/2000/svg';
+  var vh = W.innerHeight, pieces = [], raf = 0, lastT = 0, needMeasure = true;
+
+  /* ---------- the one loop: reads first (only when geometry is stale), then writes; stops when nothing needs it */
+  function frame(t) {
+    raf = 0;
+    if (RM.matches) return;
+    var dt = lastT ? Math.min(64, t - lastT) : 16.7, y = W.scrollY, more = false, i;
+    lastT = t;
+    if (needMeasure) { needMeasure = false; vh = W.innerHeight; for (i = 0; i < pieces.length; i++) pieces[i].measure(); }
+    for (i = 0; i < pieces.length; i++) if (pieces[i].on && pieces[i].frame(y, t, dt)) more = true;
+    if (more) kick(); else lastT = 0;
+  }
+  function kick() { if (!raf && !d.hidden) raf = requestAnimationFrame(frame); }
+  function anyOn() { for (var i = 0; i < pieces.length; i++) if (pieces[i].on) return true; return false; }
+  function remeasure() { needMeasure = true; if (anyOn()) kick(); }
+
+  /* ---------- the kinetic band */
+  function band(el) {
+    var P = { on: false }, top = 0, h = 1, ps = null, lastY = null, v = 0;
+    var rows = $$('[data-hk-row]', el).map(function (r) {
+      return { track: r.querySelector('.hk__track'), seq: r.querySelector('.hk__seq'), dir: num(r, 'data-hk-row', -1), x0: num(r, 'data-hk-x', 0), sp: num(r, 'data-hk-sp', 0.5), w: 1, fs: 100 };
+    }).filter(function (o) { return o.track && o.seq; });
+    var objs = $$('[data-hk-d]', el).map(function (o) {
+      return { el: o, d: num(o, 'data-hk-d', 0.5), r: num(o, 'data-hk-r', 0), sx: num(o, 'data-hk-sx', 0), shown: true };
+    });
+    P.measure = function () {
+      var b = el.getBoundingClientRect();
+      top = b.top + W.scrollY; h = b.height || 1;
+      rows.forEach(function (o) { o.w = o.seq.offsetWidth || 1; o.fs = parseFloat(getComputedStyle(o.track).fontSize) || 100; });
+      objs.forEach(function (o) { o.shown = o.el.offsetParent !== null; });   // the ones a phone does not show are skipped
+    };
+    P.wake = function () { lastY = null; };
+    /* the bob is ambient motion: it runs while you scroll and for five seconds after, then rests (WCAG 2.2.2) */
+    var restT = 0;
+    P.stir = function () {
+      el.classList.remove('is-rest');
+      clearTimeout(restT); restT = setTimeout(function () { el.classList.add('is-rest'); }, 5000);
+    };
+    P.frame = function (y, t, dt) {
+      var k = dt / 16.667, i, o;
+      // where the band is: 0 as its top meets the bottom of the screen, 1 as its bottom leaves the top, .5 centred
+      var p = (y + vh - top) / (vh + h);
+      if (ps === null) ps = p; else ps += (p - ps) * (1 - Math.pow(0.84, k));
+      // how fast the page moves (px per frame, eased): a little of it pushes the rows on and leans them
+      var dy = lastY === null ? 0 : (y - lastY) / k; lastY = y;
+      v += (clamp(dy, -80, 80) - v) * (1 - Math.pow(0.82, k));
+      var travel = (ps - 0.5) * (vh + h), push = clamp(v * 1.5, -100, 100), lean = clamp(v * 0.08, -4, 4);
+      for (i = 0; i < rows.length; i++) {
+        o = rows[i];
+        // the same share of the type's size on a phone as on a laptop
+        var sc = clamp(o.fs / 150, 0.55, 1.1), x = o.x0 * o.fs + o.dir * (travel * o.sp + push) * sc;
+        x = ((x % o.w) + o.w) % o.w - o.w;   // two copies in the track: wrap by one copy, no seam
+        o.track.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0) skewX(' + (-o.dir * lean).toFixed(2) + 'deg)';
+      }
+      // depth: under .5 lags behind the type (further), over .5 runs ahead of it (nearer); centred = the composed state
+      var c = ps - 0.5;
+      for (i = 0; i < objs.length; i++) {
+        o = objs[i]; if (!o.shown) continue;
+        var f = o.d - 0.5;
+        o.el.style.transform = 'translate3d(' + (c * o.sx * 2).toFixed(1) + 'px,' + (-c * h * f * 0.5).toFixed(1) + 'px,0) rotate(' + (o.r + c * 8 * f).toFixed(2) + 'deg)';
+      }
+      return Math.abs(p - ps) > 0.0004 || Math.abs(v) > 0.04 || dy !== 0;
+    };
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        P.on = e.isIntersecting;
+        el.classList.toggle('is-on', P.on);
+        if (P.on) {
+          ps = null; lastY = null; v = 0; needMeasure = true;
+          el.classList.toggle('is-held', !!d.querySelector('.ap-still'));
+          P.stir();
+          kick();
+        }
+      });
+    }, { rootMargin: '10% 0px 10% 0px' }).observe(el);
+    el.classList.add('hk--live');
+    return P;
+  }
+
+  /* ---------- the pickup steps light up in turn */
+  function steps(list) {
+    var P = { on: false }, items = $$('.pk-step', list), V = W.matchMedia('(max-width: 56.1875em)');
+    var badges = items.map(function (li) { return li.querySelector('.pk-step__badge') || li; });
+    var rails = items.map(function (li) { return li.querySelector('.pk-step__rail'); });
+    var fills = items.map(function (li) { return li.querySelector('.pk-step__fill'); });
+    var n = items.length, vert = null, top = 0, h = 1, mk = [], rt = [], rl = [], lit = [], fv = [], armed = false;
+    function setLit(i, on) { if (lit[i] !== on) { lit[i] = on; items[i].classList.toggle('is-lit', on); } }
+    function setFill(i, s) {
+      if (!fills[i]) return;
+      s = clamp(s, 0, 1);
+      if (fv[i] !== undefined && Math.abs(fv[i] - s) < 0.002 && (s > 0 && s < 1 || fv[i] === s)) return;
+      fv[i] = s; fills[i].style.transform = (vert ? 'scaleY(' : 'scaleX(') + s.toFixed(3) + ')';
+    }
+    P.measure = function () {
+      var vt = V.matches; if (vt !== vert) fv = [];   // the line turned (resize across the breakpoint): rewrite every fill
+      vert = vt; top = pageTop(list); h = list.offsetHeight || 1;
+      mk = badges.map(function (b) { return pageTop(b) + b.offsetHeight / 2; });
+      rt = rails.map(function (r) { return r ? pageTop(r) : 0; });
+      rl = rails.map(function (r) { return r ? (vert ? r.offsetHeight : r.offsetWidth) || 1 : 1; });
+    };
+    P.frame = function (y) {
+      var i;
+      if (vert) {
+        // phones: each badge lights as it crosses a line two thirds down the screen; the line below it fills as it passes
+        var line = y + vh * 0.64;
+        for (i = 0; i < n; i++) { setLit(i, line >= mk[i]); setFill(i, (line - rt[i]) / rl[i]); }
+      } else {
+        // a row: one progress for the list, from its top at 86% of the screen to its bottom at 50%
+        var q = (y + vh * 0.86 - top) / (h + vh * 0.36), seg = 0.9 / Math.max(1, n - 1);
+        for (i = 0; i < n; i++) { setLit(i, q >= i * seg + 0.02); setFill(i, (q - (i * seg + 0.06)) / (seg - 0.08)); }
+      }
+      if (!armed) { armed = true; list.classList.add('is-seq'); }   // same frame as the first states: no flash
+      return false;
+    };
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) { P.on = e.isIntersecting; if (P.on) { needMeasure = true; kick(); } });
+    }, { rootMargin: '25% 0px 25% 0px' }).observe(list);
+    return P;
+  }
+
+  /* ---------- the map's route draws itself */
+  var easeIO = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  var easeOut = function (x) { return 1 - Math.pow(1 - x, 3); };
+  function route(box) {
+    var P = { on: false }, legs = [], t0 = 0, drawn = true, k = 0;
+    var view = box.querySelector('.vl-mp__frame') || box;
+    $$('svg.vl-mp__svg', box).forEach(function (svg, si) {
+      var defs = svg.querySelector('defs') || svg.insertBefore(d.createElementNS(NS, 'defs'), svg.firstChild);
+      var vb = svg.viewBox && svg.viewBox.baseVal;
+      $$('.vl-mp__walk', svg).forEach(function (wk) {
+        var id = 'vs-route-' + si + '-' + (k++), m = d.createElementNS(NS, 'mask'), pen = d.createElementNS(NS, 'polyline');
+        m.setAttribute('id', id); m.setAttribute('maskUnits', 'userSpaceOnUse');
+        if (vb && vb.width) { m.setAttribute('x', vb.x - 60); m.setAttribute('y', vb.y - 60); m.setAttribute('width', vb.width + 120); m.setAttribute('height', vb.height + 120); }
+        pen.setAttribute('class', 'vs-pen'); pen.setAttribute('points', wk.getAttribute('points') || '');
+        pen.setAttribute('pathLength', '1'); pen.setAttribute('fill', 'none'); pen.setAttribute('stroke', '#fff');
+        pen.setAttribute('stroke-width', '26'); pen.setAttribute('stroke-linecap', 'round'); pen.setAttribute('stroke-linejoin', 'round');
+        pen.style.strokeDasharray = '1 2';   // one dash as long as the path, then a gap longer than it
+        m.appendChild(pen); defs.appendChild(m); wk.setAttribute('mask', 'url(#' + id + ')');
+        legs.push({ pen: pen, canal: wk.classList.contains('vl-mp__walk--canal') });
+      });
+      var g = svg.querySelector('.vl-mp__stack');
+      if (g) for (var j = 0; j < 2; j++) { var c = d.createElementNS(NS, 'circle'); c.setAttribute('class', 'vs-ping'); c.setAttribute('cx', '0'); c.setAttribute('cy', '0'); c.setAttribute('r', '24'); g.insertBefore(c, g.firstChild); }
+    });
+    if (!legs.length) return null;
+    // e1: the walk to Polar Park, e2: on toward the Canal District (it starts where the first ends)
+    function set(e1, e2) { legs.forEach(function (L) { var e = L.canal ? e2 : e1; L.pen.style.strokeDashoffset = (1 - e).toFixed(4); L.pen.style.visibility = e > 0.001 ? '' : 'hidden'; }); }
+    function hide() { set(0, 0); drawn = false; box.classList.remove('is-ping'); }
+    P.measure = function () {};
+    P.frame = function (y, t) {
+      if (!t0) t0 = t;
+      var s = (t - t0) / 1000;
+      set(easeIO(clamp((s - 0.15) / 1.5, 0, 1)), easeOut(clamp((s - 1.3) / 1, 0, 1)));
+      if (s < 2.3) return true;
+      P.on = false; drawn = true; return false;
+    };
+    // armed only if the map is still below the screen; on screen at load it stays drawn
+    if (view.getBoundingClientRect().top > vh) hide();
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) { if (P.on || drawn) { P.on = false; hide(); } return; }
+        if (e.intersectionRatio >= 0.3 && !drawn && !P.on) { t0 = 0; P.on = true; box.classList.add('is-ping'); kick(); }
+      });
+    }, { threshold: [0, 0.3] }).observe(view);
+    return P;
+  }
+
+  /* ---------- the review stars sweep in as the 5.0 counts */
+  function stars(el) {
+    var fig = (el.closest('h2') || d).querySelector('[data-count]') || el;
+    if (el.getBoundingClientRect().top > vh) el.classList.add('rv-stars--arm');   // on screen at load: already full
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        // site.js starts the count on this same signal (same margin) and changes the text from its next frame: hold the
+        // figure at the width of its final value until the count is done
+        if (fig !== el) {
+          var w = fig.getBoundingClientRect().width;
+          if (w) { fig.style.setProperty('--rv-w', w.toFixed(1) + 'px'); setTimeout(function () { fig.style.removeProperty('--rv-w'); }, 520); }
+        }
+        el.classList.add('is-in');
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
+    io.observe(fig);
+  }
+
+  var hk = d.querySelector('[data-hk]'), pk = d.querySelector('[data-pk-seq]'), vr = d.querySelector('[data-vs-route]'), st = d.querySelector('[data-rv-stars]');
+  if (hk) pieces.push(band(hk));
+  if (pk) pieces.push(steps(pk));
+  if (vr) { var r = route(vr); if (r) pieces.push(r); }
+  if (st) stars(st);
+  if (!pieces.length) return;
+
+  W.addEventListener('scroll', function () {
+    if (!anyOn()) return;
+    for (var i = 0; i < pieces.length; i++) if (pieces[i].on && pieces[i].stir) pieces[i].stir();
+    kick();
+  }, { passive: true });
+  W.addEventListener('resize', remeasure, { passive: true });
+  W.addEventListener('load', remeasure);
+  if (d.fonts) { if (d.fonts.ready) d.fonts.ready.then(remeasure); if (d.fonts.addEventListener) d.fonts.addEventListener('loadingdone', remeasure); }
+  if ('ResizeObserver' in W) new ResizeObserver(remeasure).observe(d.body);
+  d.addEventListener('visibilitychange', function () {
+    if (d.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } return; }
+    lastT = 0; pieces.forEach(function (p) { if (p.wake) p.wake(); }); kick();
+  });
+})();
+
+;
+/* home-middle.js (V2 Golden Hour, owner HOME-B): the "Seven years" rail and its ink drawings.
    Seven years ([data-sy]): on screens 900 px and wider, with motion allowed, the rail pins (CSS, .is-live) for as much
-   scroll as it is wider than the screen and slides sideways with the scroll; the year whose dot is nearest the reading
-   line is lit and a bar shows how far along you are. Narrow screens and reduced motion keep the plain list or grid.
+   scroll as it is wider than the screen and slides sideways with the scroll; the year nearest its reading point is lit
+   and a bar shows how far along you are. A year's reading point is its place along the rail as a share of the scroll
+   (the years differ in width, each as wide as its drawing). Narrow screens and reduced motion keep the plain list.
+   Inking in (.is-ink, motion allowed only): each drawing waits as a faint under-drawing and inks in. On the rail the
+   wipe follows the scroll (--sy-ink 0 to 1 as the year comes up to its reading point, done soon after it is lit); in the
+   list it plays once (.is-inked, a 380 ms CSS transition) when the drawing comes into view. Without the script or
+   under reduced motion every drawing is simply there.
    The "What's inside" room section was removed from the home page (owner, 2026-12-11). */
 (function () {
   'use strict';
@@ -336,6 +909,7 @@
   var RM = mq('(prefers-reduced-motion: reduce)'), WIDE = mq('(min-width: 56.25em)');
   var each = function (sel, fn) { Array.prototype.forEach.call(d.querySelectorAll(sel), fn); };
   var listen = function (m, fn) { if (m.addEventListener) m.addEventListener('change', fn); else if (m.addListener) m.addListener(fn); };
+  var HAS_IO = 'IntersectionObserver' in W;
 
   // ---------------------------------------------------------------- Seven years
   each('[data-sy]', function (root) {
@@ -344,11 +918,16 @@
     var track = root.querySelector('[data-sy-track]'), bar = root.querySelector('[data-sy-bar]');
     var yrs = Array.prototype.slice.call(root.querySelectorAll('[data-sy-yr]'));
     if (!scrub || !pin || !rail || !track || !yrs.length) return;
-    var live = false, dist = 0, raf = 0, cur = -1, inView = true;
+    var live = false, ink = false, dist = 0, raf = 0, cur = -1, inView = true, at = [], inks = [];
     function setOn(i) {
       if (i === cur) return;
       cur = i;
       yrs.forEach(function (y, k) { y.classList.toggle('is-on', k === i); });
+    }
+    function setInk(k, v) {
+      if (inks[k] === v) return;
+      inks[k] = v;
+      yrs[k].style.setProperty('--sy-ink', v);
     }
     function upd() {
       raf = 0;
@@ -358,24 +937,66 @@
       var p = dist > 0 ? Math.max(0, Math.min(1, off / dist)) : 0;
       track.style.transform = 'translate3d(' + (-p * dist).toFixed(1) + 'px,0,0)';
       if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
-      // the lit year follows the progress: the first at the start, the last at the end
-      setOn(Math.round(p * (yrs.length - 1)));
+      // the lit year: the one whose reading point is nearest (the first at the start, the last at the end)
+      var best = 0;
+      for (var k = 1; k < at.length; k++) if (Math.abs(p - at[k]) < Math.abs(p - at[best])) best = k;
+      setOn(best);
+      if (!ink) return;
+      // a year inks in from a tenth to six tenths of the way from the previous year's reading point to its own (it is
+      // lit from half way), eased; the first is inked from the start
+      for (var j = 0; j < yrs.length; j++) {
+        var a0 = j ? at[j - 1] : 0, gap = at[j] - a0;
+        var t = gap > 0 ? Math.max(0, Math.min(1, (p - a0 - gap * 0.1) / (gap * 0.5))) : 1;
+        setInk(j, (t * t * (3 - 2 * t)).toFixed(3));
+      }
     }
     function req() { if (live && inView && !raf) raf = requestAnimationFrame(upd); }
+
+    // the list: each drawing inks in once, when most of it is on screen
+    var io = HAS_IO ? new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var y = e.target.closest('[data-sy-yr]');
+        if (y) y.classList.add('is-inked');
+        io.unobserve(e.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.35 }) : null;
+    function watchList() {
+      if (!io) return;
+      io.disconnect();
+      yrs.forEach(function (y) { if (!y.classList.contains('is-inked')) io.observe(y.querySelector('.sy__fig') || y); });
+    }
+
     function measure() {
       var want = WIDE.matches && !RM.matches;
+      var wantInk = !RM.matches && (want || !!io);
       if (want !== live) {
         live = want;
         root.classList.toggle('is-live', live);
-        if (!live) { track.style.transform = ''; if (bar) bar.style.transform = ''; scrub.style.removeProperty('--sy-dist'); scrub.style.removeProperty('--sy-ch'); setOn(-1); return; }
+        if (live) { if (io) io.disconnect(); }
+        else {
+          track.style.transform = ''; if (bar) bar.style.transform = '';
+          scrub.style.removeProperty('--sy-dist'); scrub.style.removeProperty('--sy-ch'); setOn(-1);
+          // drawings already inked on the rail stay inked in the list
+          yrs.forEach(function (y, k) { if (inks[k] === '1.000') y.classList.add('is-inked'); y.style.removeProperty('--sy-ink'); });
+          inks = [];
+        }
       }
-      if (!live) return;
+      if (wantInk !== ink) {
+        ink = wantInk;
+        if (!ink) { if (io) io.disconnect(); yrs.forEach(function (y) { y.style.removeProperty('--sy-ink'); }); inks = []; }
+        root.classList.toggle('is-ink', ink);
+      }
+      if (!live) { if (ink) watchList(); return; }
       dist = Math.max(0, Math.ceil(track.scrollWidth - rail.clientWidth));
       scrub.style.setProperty('--sy-dist', dist + 'px');
       scrub.style.setProperty('--sy-ch', Math.ceil(pin.offsetHeight) + 'px');
+      // reading points: each year's left edge along the track, as a share of the first-to-last distance
+      var o0 = yrs[0].offsetLeft, span = yrs[yrs.length - 1].offsetLeft - o0;
+      at = yrs.map(function (y, k) { return span > 0 ? (y.offsetLeft - o0) / span : k / Math.max(1, yrs.length - 1); });
       req();
     }
-    if ('IntersectionObserver' in W) new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; req(); }, { rootMargin: '200px 0px' }).observe(scrub);
+    if (HAS_IO) new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; req(); }, { rootMargin: '200px 0px' }).observe(scrub);
     W.addEventListener('scroll', req, { passive: true });
     W.addEventListener('resize', measure);
     listen(RM, measure); listen(WIDE, measure);

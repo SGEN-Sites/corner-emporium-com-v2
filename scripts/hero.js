@@ -3,14 +3,21 @@
    - The walk: on load (unless the reader prefers reduced motion, arrived on an anchor, or the page is already scrolled)
      the section gets .is-live: a tall track with a pinned stage. Scroll progress p (0..1) drives, through one passive
      scroll listener and one requestAnimationFrame: the copy lifting away (0.07..0.22), the camera pushing in on the
-     sign and the painted stack (0.10..0.27), then four scenes the owner's team supplied (each labelled as an AI
-     placeholder), each fading in full frame over the one before: the lot (0.19..0.27), the view in from the door
-     (0.35..0.42), the room (0.50..0.57), the counter (0.65..0.72). Each change is one smooth zoom and crossfade, no
-     hard edges, the camera still moving forward: a scene creeps toward its counters while it is on screen and pushes a
-     little faster while the next fades in over it, never far enough to lose them. It aims at the sign, the middle of
-     the lot and the counters, never at a door or an entrance position. Then the last frame (0.87..1). The five captions fade in and out
-     on their own windows; a rail shows where you are; "Skip to the counter" is always there. Transforms and opacity
+     sign and the painted stack (0.10..0.27), then four scenes the owner's team supplied, each fading in full frame
+     over the one before: the lot (0.19..0.27), the view in from the door (0.35..0.42), the room (0.50..0.57), the
+     counter (0.65..0.72). One continuous walk (owner, 2026-12-11: "bring back the live walk in"): the camera never
+     stops. In each photo it walks forward (to about 1.3x) toward where you are going (the middle of the lot, the
+     counters ahead, then a turn toward the counters on the left, then the Pick-up here counter), and while the next
+     photo fades in over it, it keeps pushing on through (to about 1.8x), so every change is a smooth zoom and
+     crossfade with no hard edges and no stop. The camera follows a smooth curve through its key frames (log scale,
+     monotone cubic), and the scroll is eased (a short glide after the wheel stops), so it moves like walking, not
+     like slides. It aims at the sign, the middle of the lot and the counters, never at a door or an entrance
+     position, and the counters stay in view. Then the last frame (0.87..1). The five captions fade in and out on
+     their own windows; a rail shows where you are; "Skip to the counter" is always there. Transforms and opacity
      only.
+   - The light: the lamps in each photo (and the lot's low sun) glow and breathe softly, laid exactly on the lamps,
+     and warm dust drifts in the light: it streams past as you walk forward and floats when you stop. Both rest
+     about five seconds after the scroll stops (WCAG 2.2.2), and start again with the next scroll.
    - The sky: once the page has loaded and gone quiet, a slow loop of the evening sky (a muted video every non-sky
      pixel of which is this same photo, shown through a CSS mask of the photo's sky), so the building, the sign and the
      stack never change by a pixel. Small dark birds drift
@@ -31,7 +38,8 @@
   var copy = q('[data-ap-copy]'), warm = q('[data-ap-warm]'), dusk = q('[data-ap-dusk]');
   var tools = q('[data-ap-tools]'), fade = q('[data-ap-fade]');
   /* the four scenes after the front, in order (each later one sits over the earlier) */
-  var scenes = [].slice.call(ap.querySelectorAll('[data-ap-sc]')).map(function (el) { return { el: el, k: el.getAttribute('data-ap-sc'), cam: el.querySelector('[data-ap-sc-cam]'), frame: el.querySelector('.ap-sc__frame') }; });
+  var scenes = [].slice.call(ap.querySelectorAll('[data-ap-sc]')).map(function (el) { return { el: el, k: el.getAttribute('data-ap-sc'), cam: el.querySelector('[data-ap-sc-cam]'), frame: el.querySelector('.ap-sc__frame'), pw: +el.getAttribute('data-pw') || 3, ph: +el.getAttribute('data-ph') || 2, G: null, path: null }; });
+  var dust = q('[data-ap-dust]');
   var beats = [].slice.call(ap.querySelectorAll('[data-ap-beat]')), end = q('[data-ap-end]');
   var ticks = [].slice.call(ap.querySelectorAll('[data-ap-tick]')), skip = q('[data-ap-skip]');
   var RMQ = W.matchMedia('(prefers-reduced-motion: reduce)'), FINE = W.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -68,15 +76,84 @@
   var H = 0, tall = false, P = 0, SE = 1.6, LIFT = 0;
   /* captions: when each one is on (fades take 0.03 at each end) */
   var WIN = { stack: [0.13, 0.235], lot: [0.235, 0.39], door: [0.39, 0.54], room: [0.54, 0.69], counter: [0.69, 0.87] };
-  /* scenes: [fade in from, to (full frame over the one before), creep while on screen, push while the next fades in].
-     The rooms move little (at most about 1.14x, toward their counters); the lot a little more */
-  var SC = { lot: [0.19, 0.27, 0.1, 0.2], door: [0.35, 0.42, 0.06, 0.08], room: [0.5, 0.57, 0.06, 0.08], counter: [0.65, 0.72, 0.08, 0] };
+  /* scenes: [fade in from, to (full frame over the one before)] */
+  var SC = { lot: [0.19, 0.27], door: [0.35, 0.42], room: [0.5, 0.57], counter: [0.65, 0.72] };
   var END = 0.87; /* the last line */
+  /* the camera in each photo: key frames [p, scale, focus x, focus y (fractions of the photo), where the focus sits
+     (fractions of the frame)]. Each photo starts on its cover fit as it fades in, walks forward while it is on screen
+     and pushes on through while the next fades in over it. Wide screens fill the stage; tall screens (phones, portrait
+     tablets) show the rooms as a band across the top and move less, so the counters never leave the band. */
+  var CAM = {
+    wide: {
+      lot: [[0.19, 1, 0.46, 0.47, 0.5, 0.5], [0.27, 1.07, 0.45, 0.46, 0.5, 0.5], [0.35, 1.24, 0.44, 0.44, 0.5, 0.5], [0.42, 1.8, 0.44, 0.42, 0.5, 0.5]],
+      door: [[0.35, 1, 0.52, 0.52, 0.5, 0.5], [0.42, 1.08, 0.52, 0.53, 0.5, 0.5], [0.5, 1.3, 0.52, 0.55, 0.5, 0.52], [0.57, 1.85, 0.52, 0.56, 0.5, 0.52]],
+      room: [[0.5, 1, 0.56, 0.55, 0.5, 0.5], [0.57, 1.07, 0.46, 0.56, 0.5, 0.52], [0.65, 1.26, 0.2, 0.58, 0.38, 0.52], [0.72, 1.8, 0.1, 0.6, 0.3, 0.52]],
+      counter: [[0.65, 1, 0.55, 0.6, 0.5, 0.52], [0.72, 1.07, 0.58, 0.6, 0.5, 0.52], [0.87, 1.3, 0.62, 0.62, 0.55, 0.52], [1, 1.38, 0.63, 0.62, 0.56, 0.52]],
+    },
+    tall: {
+      lot: [[0.19, 1, 0.3, 0.46, 0.5, 0.45], [0.27, 1.05, 0.32, 0.45, 0.5, 0.45], [0.35, 1.18, 0.36, 0.43, 0.5, 0.45], [0.42, 1.6, 0.38, 0.42, 0.5, 0.45]],
+      door: [[0.35, 1, 0.52, 0.52, 0.5, 0.5], [0.42, 1.05, 0.52, 0.54, 0.5, 0.5], [0.5, 1.2, 0.52, 0.56, 0.5, 0.52], [0.57, 1.6, 0.52, 0.57, 0.5, 0.52]],
+      room: [[0.5, 1, 0.36, 0.55, 0.5, 0.5], [0.57, 1.05, 0.28, 0.56, 0.5, 0.52], [0.65, 1.18, 0.14, 0.58, 0.4, 0.52], [0.72, 1.55, 0.1, 0.6, 0.35, 0.52]],
+      counter: [[0.65, 1, 0.6, 0.6, 0.5, 0.52], [0.72, 1.04, 0.62, 0.6, 0.5, 0.52], [0.87, 1.14, 0.63, 0.62, 0.5, 0.55], [1, 1.18, 0.63, 0.62, 0.5, 0.55]],
+    },
+  };
+  /* a smooth path through key frames: monotone cubic (Fritsch-Carlson) per channel, the scale in log space, so the
+     camera keeps its speed through every key frame instead of stopping at each one, and never overshoots */
+  function path(K) {
+    var n = K.length, X = K.map(function (r) { return r[0]; }), C = [];
+    for (var c = 1; c < K[0].length; c++) {
+      var y = K.map(function (r) { return c === 1 ? Math.log(r[1]) : r[c]; }), dd = [], t = [], i;
+      for (i = 0; i < n - 1; i++) dd.push((y[i + 1] - y[i]) / (X[i + 1] - X[i]));
+      t[0] = dd[0]; t[n - 1] = dd[n - 2];
+      for (i = 1; i < n - 1; i++) t[i] = dd[i - 1] * dd[i] <= 0 ? 0 : (dd[i - 1] + dd[i]) / 2;
+      for (i = 0; i < n - 1; i++) {
+        if (!dd[i]) { t[i] = 0; t[i + 1] = 0; continue; }
+        var a = t[i] / dd[i], b = t[i + 1] / dd[i], hh2 = a * a + b * b;
+        if (hh2 > 9) { var k = 3 / Math.sqrt(hh2); t[i] = k * a * dd[i]; t[i + 1] = k * b * dd[i]; }
+      }
+      C.push({ y: y, t: t });
+    }
+    return function (p) {
+      p = Math.min(X[n - 1], Math.max(X[0], p));
+      var i = 0; while (i < n - 2 && p > X[i + 1]) i++;
+      var h = X[i + 1] - X[i], s = (p - X[i]) / h, s2 = s * s, s3 = s2 * s;
+      var a0 = 2 * s3 - 3 * s2 + 1, b0 = s3 - 2 * s2 + s, a1 = -2 * s3 + 3 * s2, b1 = s3 - s2;
+      return C.map(function (ch, c) { var v = a0 * ch.y[i] + b0 * h * ch.t[i] + a1 * ch.y[i + 1] + b1 * h * ch.t[i + 1]; return c ? v : Math.exp(v); });
+    };
+  }
+  /* where the camera box sits: the photo's cover fit in its frame (each scene's frame is the stage, or on tall screens
+     the band at the top), so focus points are true photo points and the lamp glows stay on the lamps */
+  function geometry(sc) {
+    var fw = sc.frame.clientWidth || W.innerWidth, fh = sc.frame.clientHeight || H, k = Math.max(fw / sc.pw, fh / sc.ph);
+    var dw = sc.pw * k, dh = sc.ph * k;
+    sc.G = { fw: fw, fh: fh, dw: dw, dh: dh, ox: (fw - dw) / 2, oy: (fh - dh) / 2 };
+    var st = sc.cam.style; st.left = sc.G.ox.toFixed(1) + 'px'; st.top = sc.G.oy.toFixed(1) + 'px'; st.width = dw.toFixed(1) + 'px'; st.height = dh.toFixed(1) + 'px';
+    var K = (tall ? CAM.tall : CAM.wide)[sc.k]; sc.path = K ? path(K) : null;
+  }
+  /* the camera: put photo point (fx, fy) at frame point (cx, cy) at scale s, never showing past the photo's edges */
+  function camAt(sc, p) {
+    var G = sc.G, v = sc.path(p), s = Math.max(1, v[0]);
+    var tx = v[3] * G.fw - G.ox - s * v[1] * G.dw, ty = v[4] * G.fh - G.oy - s * v[2] * G.dh;
+    tx = Math.min(-G.ox, Math.max(G.fw - G.ox - s * G.dw, tx));
+    ty = Math.min(-G.oy, Math.max(G.fh - G.oy - s * G.dh, ty));
+    return 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
+  }
 
+  /* the soft opening of a scene (a radial mask); written only when it changes */
+  function mask(sc, v) {
+    if (sc.mk === v) return; sc.mk = v;
+    sc.el.style.webkitMaskImage = v; sc.el.style.maskImage = v;
+  }
+  /* where the front's camera is heading (the sign: the plate's push origin), as fractions of the screen, for the lot */
+  var AX = 0.76, AY = 0.56;
   function measure() {
     H = stage.clientHeight || W.innerHeight; tall = TALLQ.matches;
     /* tall screens start on the whole photo across the top: push in far enough to fill the screen */
     SE = tall ? Math.max(1.6, H / Math.max(1, plate.offsetHeight) * 1.05) : 1.6;
+    if (tall) { AX = 0.58; AY = Math.min(0.6, (plate.offsetTop + 0.32 * plate.offsetHeight) / Math.max(1, H)); } else { AX = 0.76; AY = 0.56; }
+    scenes.forEach(function (sc) { if (sc.cam && sc.frame) geometry(sc); });
+    ap.classList.add('ap--geo');
+    dustSize();
   }
   /* tall screens: the counter is a band across the top and the last line sits under it. In the band the screens on the
      counters start about half way down and the front case runs almost to its foot (95%); where the last line reaches
@@ -106,22 +183,27 @@
     /* once it has faded it also leaves the screen: site.js shows the sticky bar as soon as the gold button is off screen */
     copy.style.transform = co < 0.01 ? 'translate3d(0,' + (-1.6 * H).toFixed(0) + 'px,0)' : co < 1 ? 'translate3d(0,' + (-70 * ss(0.07, 0.22, p)).toFixed(1) + 'px,0)' : '';
     copy.style.visibility = co < 0.01 ? 'hidden' : '';
-    /* the camera pushes in on the sign and the stack, and speeds up while the lot fades in over the front (0.17..0.29) */
-    var s = (1 + (SE - 1) * sm((p - 0.1) / 0.38)) * (1 + 0.2 * sm((p - 0.17) / 0.12)), lean = 1 - ss(0.02, 0.2, p);
+    /* the camera pushes in on the sign and the stack, and pushes on through while the lot fades in over the front (0.17..0.29) */
+    var s = (1 + (SE - 1) * sm((p - 0.1) / 0.38)) * (1 + 0.34 * sm((p - 0.17) / 0.12)), lean = 1 - ss(0.02, 0.2, p);
     plate.style.transform = 'translate3d(' + (cx * lean).toFixed(2) + 'px,' + (cy * lean).toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
     ext.style.visibility = p > SC.lot[1] + 0.005 ? 'hidden' : '';
     /* Pause belongs to the front (it stops the sky and the birds): it leaves just before the lot comes in (0.16..0.19) */
     if (tools) { var tl = 1 - ss(0.16, 0.19, p); tools.style.opacity = tl.toFixed(3); tools.style.visibility = tl < 0.01 ? 'hidden' : ''; }
-    /* the scenes: each fades in full frame over the one before while the camera keeps moving forward; it creeps toward
-       its counters (--sc-org) while it is on screen and pushes a little faster while the next one fades in over it.
-       Once the next is opaque it is hidden. */
+    /* the scenes: each opens from the point the camera is walking toward (where the one before is heading: the sign for
+       the lot, then each photo's own focus), a soft circle of the next room that widens past the corners as you walk
+       through it, no hard edge, while the camera walks on along its path (camAt). Once the next is opaque it is
+       hidden. */
     scenes.forEach(function (sc, i) {
       var w = SC[sc.k], nx = scenes[i + 1] ? SC[scenes[i + 1].k] : null; if (!w) return;
-      var o = sm((p - w[0]) / (w[1] - w[0])), on = o > 0.001 && (!nx || p < nx[1] + 0.005);
-      show(sc.el, on); if (!on) return;
+      var t = clamp01((p - w[0]) / (w[1] - w[0])), o = sm(Math.min(1, t / 0.55)), on = t > 0.001 && (!nx || p < nx[1] + 0.005);
+      show(sc.el, on); if (!on) { mask(sc, ''); return; }
       sc.el.style.opacity = o.toFixed(3);
-      var z = (1 + w[2] * sm((p - w[0]) / ((nx ? nx[1] : 1) - w[0]))) * (nx ? 1 + w[3] * sm((p - nx[0]) / (nx[1] - nx[0])) : 1);
-      if (sc.cam) sc.cam.style.transform = 'scale(' + z.toFixed(4) + ')';
+      if (t < 1 && sc.G) {
+        var pv = i && scenes[i - 1].path ? scenes[i - 1].path(p) : null, ax = (pv ? pv[3] : AX) * sc.G.fw, ay = pv ? pv[4] * sc.G.fh : AY * H;
+        var e = sm(t), diag = Math.sqrt(sc.G.fw * sc.G.fw + H * H), r2 = (0.14 + 1.15 * e) * diag;
+        mask(sc, 'radial-gradient(circle at ' + ax.toFixed(0) + 'px ' + ay.toFixed(0) + 'px, #000 ' + (r2 * 0.5).toFixed(0) + 'px, rgba(0,0,0,0) ' + r2.toFixed(0) + 'px)');
+      } else mask(sc, '');
+      if (sc.cam && sc.G && sc.path) sc.cam.style.transform = camAt(sc, p);
       if (!nx && sc.frame) sc.frame.style.transform = LIFT && eo > 0 ? 'translate3d(0,' + (-LIFT * eo).toFixed(1) + 'px,0)' : '';
     });
     /* the last line sits over the counter: on wide screens a light navy wash helps it read and keeps the counters in
@@ -145,16 +227,82 @@
     end.style.transform = eo < 1 ? 'translate3d(0,' + ((1 - eo) * 26).toFixed(1) + 'px,0)' : '';
     if (skip) skip.classList.toggle('is-off', p > END);
   }
-  var queued = 0;
-  function tick() { queued = 0; if (!LIVE) return; P = progress(); render(); sky(); }
+  /* ============================================================ the dust in the light */
+  var dctx = dust && dust.getContext ? dust.getContext('2d') : null;
+  var motes = [], DW = 0, DH = 0, sprite = null, draf = 0, dlast = 0, dOn = false, moved = 0;
+  function mote(m, z0, z1) { m = m || {}; m.z = rnd(z0, z1); m.x = rnd(-1, 1) * m.z; m.y = rnd(-1, 1) * m.z; m.s = rnd(0.55, 1.5); m.ph = rnd(0, 6.28); m.sw = rnd(0.35, 0.9); m.up = rnd(0.006, 0.018); return m; }
+  function dustSize() {
+    if (!dctx) return;
+    var r = Math.min(2, W.devicePixelRatio || 1);
+    DW = stage.clientWidth || W.innerWidth; DH = stage.clientHeight || W.innerHeight;
+    dust.width = Math.round(DW * r); dust.height = Math.round(DH * r); dctx.setTransform(r, 0, 0, r, 0, 0);
+    var n = DW < 700 ? 30 : 56; while (motes.length < n) motes.push(mote(null, 0.3, 1.3)); motes.length = n;
+    if (!sprite) {
+      sprite = d.createElement('canvas'); sprite.width = sprite.height = 48;
+      var g = sprite.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+      gr.addColorStop(0, 'rgba(255,240,206,1)'); gr.addColorStop(0.35, 'rgba(255,214,150,.42)'); gr.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 48, 48);
+    }
+    dOn = true; dustDraw(0);
+  }
+  /* walking forward brings the dust toward you (it streams outward from where you are heading and grows); walking back
+     sends it away */
+  function dustWalk(dp) {
+    if (!dctx || !dp) return;
+    motes.forEach(function (m) { m.z -= dp * 7; if (m.z < 0.2) mote(m, 1.05, 1.3); else if (m.z > 1.35) mote(m, 0.3, 0.5); });
+  }
+  function dustVis() { return LIVE ? ss(0.19, 0.28, P) : 0; }
+  function dustDraw(dt) {
+    if (!dctx) return;
+    var vis = dustVis();
+    if (vis <= 0.001) { if (dOn) { dctx.clearRect(0, 0, DW, DH); dOn = false; } return; }
+    dctx.clearRect(0, 0, DW, DH); dOn = true;
+    dctx.globalCompositeOperation = 'lighter';
+    var cx = DW * 0.5, cy = DH * (tall ? 0.3 : 0.46), hw = DW * 0.55, hv = DH * 0.55;
+    motes.forEach(function (m) {
+      if (dt) { m.ph += dt * m.sw; m.x += Math.sin(m.ph) * 0.006 * dt * m.z; m.y -= m.up * dt * m.z; }
+      var sx = cx + m.x / m.z * hw, sy = cy + m.y / m.z * hv;
+      if (sx < -60 || sx > DW + 60 || sy < -60 || sy > DH + 60) { mote(m, 1.05, 1.3); return; }
+      var a = vis * 0.62 * clamp01((1.32 - m.z) / 0.42) * clamp01((m.z - 0.2) / 0.14);
+      if (a < 0.01) return;
+      var rr = m.s * 2.6 / m.z;
+      dctx.globalAlpha = a; dctx.drawImage(sprite, sx - rr, sy - rr, rr * 2, rr * 2);
+    });
+    dctx.globalAlpha = 1; dctx.globalCompositeOperation = 'source-over';
+  }
+  /* the drift and the lamps' breathing run while you walk and for about five seconds after, then rest (WCAG 2.2.2) */
+  function awake() { return run && inView && !d.hidden && Date.now() - moved < 5000; }
+  function dustLoop(t) {
+    draf = 0; if (!dctx || !LIVE) return;
+    var dt = dlast ? Math.min(0.05, (t - dlast) / 1000) : 0; dlast = t;
+    dustDraw(dt);
+    if (awake() && dustVis() > 0.001) draf = requestAnimationFrame(dustLoop);
+    else { dlast = 0; if (!awake()) ap.classList.add('ap-rest'); }
+  }
+  function dustKick() { if (awake()) ap.classList.remove('ap-rest'); if (dctx && !draf) draf = requestAnimationFrame(dustLoop); }
+
+  /* the scroll is eased: the camera glides to where the page is (about a tenth of a second behind it), so a wheel's
+     steps become one walk and the walk settles gently when the wheel stops */
+  var queued = 0, Pt = 0, glide = 0, glast = 0;
+  function step(t) {
+    glide = 0; if (!LIVE) return;
+    var dt = glast ? Math.min(0.05, (t - glast) / 1000) : 0.016; glast = t;
+    var prev = P; P += (Pt - P) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(Pt - P) < 0.00004) P = Pt;
+    render(); sky(); dustWalk(P - prev); dustKick();
+    if (P !== Pt) glide = requestAnimationFrame(step); else glast = 0;
+  }
+  function tick(t) { queued = 0; if (!LIVE) return; Pt = progress(); moved = Date.now(); if (!glide) step(t); }
   function queue() { if (!queued) queued = requestAnimationFrame(tick); }
   function teardown() {
-    LIVE = false; ap.classList.remove('is-live', 'is-pinned');
+    LIVE = false; ap.classList.remove('is-live', 'is-pinned', 'ap--geo', 'ap-rest');
+    if (glide) { cancelAnimationFrame(glide); glide = 0; }
+    if (dctx) dctx.clearRect(0, 0, DW, DH);
     [copy, plate, dusk, ext, tools, fade, end].concat(beats, scenes.map(function (x) { return x.el; }), scenes.map(function (x) { return x.cam; }), scenes.map(function (x) { return x.frame; })).forEach(function (el) { if (el) el.removeAttribute('style'); });
     ap.style.removeProperty('--ap-p'); ap.style.removeProperty('--ap-scrim');
   }
   if (LIVE) {
-    measure(); P = progress(); render();
+    measure(); P = Pt = progress(); render();
     W.addEventListener('scroll', queue, { passive: true });
     var mr; W.addEventListener('resize', function () { clearTimeout(mr); mr = setTimeout(function () { if (!LIVE) return; measure(); queue(); }, 80); });
     if (TALLQ.addEventListener) TALLQ.addEventListener('change', function () { if (LIVE) { measure(); queue(); } });

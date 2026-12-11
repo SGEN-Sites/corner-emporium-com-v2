@@ -615,13 +615,102 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
   [data-lamp]::before{opacity:1}
 }
 
+/* alive.css: the site-wide "alive" layer (scripts/components/01-alive.js), V2 Golden Hour, docs/v2-direction.md.
+   Every class here starts with al-. Nothing hides content without the script: words and letters stay lit and the tulip
+   keeps its halo. Only transform and opacity move (fed by --al-p, --al-lift, --lp and --al-f). */
+
+/* ---------- reading progress: the header's gold hairline fills with light as the page is read. It sits on the header's
+   bottom edge, and on the top of the screen while the header is hidden (00-fx.js adds .is-hidden). Decorative. */
+.al-prog{position:fixed;left:0;right:0;top:0;z-index:51;height:2px;pointer-events:none;overflow-x:clip;transform:translate3d(0,calc(var(--hh) - 2px),0);transition:transform .55s var(--ease),opacity .3s}
+.hdr.is-hidden+.al-prog,.al-prog--top{transform:translate3d(0,0,0)}
+.cart-open .al-prog,.sheet-up .al-prog{opacity:0}
+.al-prog__fill,.al-prog__run{position:absolute;inset:0;will-change:transform}
+.al-prog__fill{transform-origin:0 50%;transform:scaleX(var(--al-p,0));background:linear-gradient(90deg,rgba(240,211,83,.42),var(--gold) 78%,var(--gold2));box-shadow:0 0 8px rgba(240,211,83,.4)}
+.al-prog__run{transform:translate3d(calc((var(--al-p,0) - 1) * 100%),0,0)}
+.al-prog__head{position:absolute;right:-13px;top:50%;width:26px;height:8px;margin-top:-4px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,248,216,.95),rgba(240,211,83,.5) 55%,rgba(240,211,83,0));opacity:clamp(0,calc(var(--al-p,0) * 80),1)}
+
+/* ---------- back to top: a round navy plate with the sign's gold. The ring is two half rings that turn (transform only):
+   the right half fills over the first half of the page, the left half over the second. 01-alive.js lifts it above the
+   quick-actions bar (--al-lift, measured) and shows it with .is-on. */
+.al-top{--al-lift:0px;position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:59;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:radial-gradient(circle at 50% 28%,var(--navy2),var(--night) 72%);color:var(--gold);cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 12px 26px -12px rgba(0,0,0,.85);opacity:0;visibility:hidden;transform:translate3d(0,calc(10px - var(--al-lift)),0) scale(.92);transition:opacity .3s,visibility 0s linear .3s,transform .55s var(--ease),box-shadow .3s}
+.al-top.is-on{opacity:1;visibility:visible;transform:translate3d(0,calc(0px - var(--al-lift)),0);transition:opacity .3s,visibility 0s,transform .55s var(--ease),box-shadow .3s}
+html.gate-open .al-top,html.drawer-open .al-top,.cart-open .al-top,.sheet-up .al-top{opacity:0!important;visibility:hidden!important}
+.al-top__ring,.al-top__h,.al-top__h>span{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.al-top__ring{box-shadow:inset 0 0 0 2px rgba(240,211,83,.2)}
+.al-top__h--r{clip-path:inset(0 0 0 50%)}
+.al-top__h--l{clip-path:inset(0 50% 0 0)}
+.al-top__h>span{box-shadow:inset 0 0 0 2px var(--gold);will-change:transform}
+.al-top__h--r>span{clip-path:inset(0 50% 0 0);transform:rotate(calc(min(var(--al-p,0),.5) * 360deg))}
+.al-top__h--l>span{clip-path:inset(0 0 0 50%);transform:rotate(calc(max(var(--al-p,0) - .5,0) * 360deg))}
+.al-top__ic{position:relative;width:18px;height:18px;transition:transform .35s var(--ease)}
+.al-top:focus-visible{outline:2px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 7px rgba(14,20,64,.92),0 12px 26px -12px rgba(0,0,0,.85)}
+@media (min-width:56.25em){.al-top{right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom))}}
+@media (hover:hover) and (pointer:fine){
+  .al-top:hover{box-shadow:0 0 0 1px rgba(240,211,83,.42),0 0 22px rgba(240,211,83,.22),0 12px 26px -12px rgba(0,0,0,.85)}
+  .al-top:hover .al-top__ic{transform:translate3d(0,-2px,0)}
+}
+
+/* ---------- [data-lit]: the words light up in reading order as the statement passes the middle of the screen
+   (01-alive.js sets --lp 0..1 and each word's --i; dim is 28%; without the script there are no word spans) */
+.al-lit .al-w{opacity:calc(.28 + .72 * clamp(0,calc((var(--lp,1) * (var(--n,1) + 6) - var(--i,0)) / 6),1))}
+
+/* ---------- the footer's sign: the letters of "Worth finding." switch on in order, each with a brief gold flare, and
+   settle exactly as designed; the gold tulip above gets a soft halo. 01-alive.js sets --al-f 0..1 on .ftr__mark;
+   without it (and under reduced motion) everything here is lit. */
+.ftr__mark{--al-em:clamp(72px,6vw,96px);position:relative;isolation:isolate}
+.ftr__mark::before{content:"";position:absolute;z-index:-1;left:calc(var(--al-em) * .5);top:calc(var(--al-em) * .31);width:calc(var(--al-em) * 3.2);aspect-ratio:1;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(240,211,83,.3),rgba(240,211,83,.1) 48%,rgba(240,211,83,0));opacity:clamp(0,calc(var(--al-f,1) * 1.7 - .15),1);transform:translate3d(-50%,-50%,0) scale(calc(.55 + .45 * clamp(0,calc(var(--al-f,1) * 1.7 - .15),1)))}
+.ftr__line .al-sign,.ftr__line .al-wd,.ftr__line .al-l{color:inherit;text-shadow:inherit}
+.ftr__line .al-wd{display:inline-block;white-space:nowrap}
+.ftr__line .al-l{--q:clamp(0,calc((var(--al-f,1) * (var(--n,1) + 2) - var(--i,0)) / 2),1);position:relative;display:inline-block;opacity:calc(.16 + .84 * var(--q))}
+.ftr__line .al-l::after{content:attr(data-c);position:absolute;inset:0;pointer-events:none;color:var(--gold2);text-shadow:0 0 .05em rgba(255,246,214,.9),0 0 .2em rgba(240,211,83,.65),0 0 .5em rgba(240,211,83,.3);opacity:min(calc(var(--q) * 2.2),calc((1 - var(--q)) * 2.6))}
+
+/* ---------- a gold glint runs once along the top edge of a dark band as it arrives (01-alive.js adds the element) */
+.al-sweep{position:absolute;left:0;right:0;top:0;z-index:3;height:12px;overflow:hidden;pointer-events:none}
+.al-sweep::before{content:"";position:absolute;left:0;top:0;width:44%;height:100%;background:radial-gradient(50% 100% at 50% 0%,rgba(255,246,214,.95),rgba(240,211,83,.55) 24%,rgba(240,211,83,.14) 56%,rgba(240,211,83,0) 82%);opacity:0;transform:translate3d(-102%,0,0)}
+.al-sweep.is-on::before{animation:al-sweep 1.8s cubic-bezier(.45,.05,.3,1) both}
+@keyframes al-sweep{0%{opacity:0;transform:translate3d(-102%,0,0)}16%{opacity:1}84%{opacity:1}100%{opacity:0;transform:translate3d(229%,0,0)}}
+
+/* ---------- reduced motion: everything lit, nothing moves; print: lit, no chrome */
+@media (prefers-reduced-motion:reduce){
+  .al-lit .al-w,.ftr__line .al-l{opacity:1!important}
+  .ftr__line .al-l::after,.al-sweep{display:none!important}
+  .ftr__mark::before{opacity:1;transform:translate3d(-50%,-50%,0)}
+  .al-prog,.al-top,.al-top__ic{transition:none!important}
+}
+@media print{
+  .al-prog,.al-top,.al-sweep{display:none!important}
+  .al-lit .al-w,.ftr__line .al-l{opacity:1!important}
+  .ftr__line .al-l::after{display:none}
+}
+
 /* ---------- home-bottom.css (V2 Golden Hour, owner HOME-B; docs/v2-direction.md)
    vs-: the home visit section on cream: "Look for the stack.", the drawn map (map.mjs, styled by VISIT as vl-mp) with
         our open-now chip set into it, four numbered fact plates, directions.
    lr-: the home learn section on brick: three wide rows (Consumer Ed, First visit, FAQ) lit by a lamp under the pointer.
-   Reviews: reviews-carousel.css. The Insider card: insider-letter.css. */
+   Reviews: reviews-carousel.css. The Insider card: insider-letter.css.
+   Motion (02-home-fx.js), below: the review stars' gold sweep (rv-star) and the map's self-drawing route (vs-route,
+   vs-ping). The markup is the final state; these rules only add the starting states the script switches on. */
 
 :is(.vs,.lr) [data-cinch] .cw{display:inline-block;white-space:nowrap}
+
+/* ========== Reviews: the stars fill one by one (a gold sweep, 240 ms each, 70 ms apart: done by about 520 ms) as the
+   5.0 counts up (site.js [data-count], 400 ms).
+   Each star: an empty outline (.rv-star__base) under a window (.rv-star__win) holding the filled star (.rv-star__fill).
+   The window and the star inside it slide opposite ways (transforms only), so the star stays put and the fill wipes
+   across it. The window is 12 px larger all round so the star's glow is never cut. */
+.rv-star{position:relative;display:inline-grid}
+.rv-score__stars .rv-star__base{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;opacity:.5;filter:none}
+.rv-star__win{position:absolute;inset:-12px;overflow:hidden;pointer-events:none}
+.rv-star__fill{position:absolute;inset:0;display:grid;place-items:center}
+.rv-stars--arm .rv-star__win{transform:translateX(-100%)}
+.rv-stars--arm .rv-star__fill{transform:translateX(100%)}
+.rv-stars--arm.is-in :is(.rv-star__win,.rv-star__fill){transform:none;transition:transform .24s var(--ease-io) calc(var(--i) * 70ms)}
+.rv-stars--arm.is-in .rv-star{animation:rv-star-pop .42s var(--ease) calc(var(--i) * 70ms + 160ms) both}
+@keyframes rv-star-pop{40%{transform:scale(1.16)}}
+/* the count changes the figure's width (Caligor's digits are not all one width: "0.0" and "2.0" are wider than "5.0"):
+   while it counts, the box is held at the width of "5.0" and a wider figure may run a few px into the gap, so the stars
+   and the line beside it never move */
+.rv-score__num b[data-count]{display:inline-block;width:var(--rv-w,auto);white-space:nowrap}
 
 /* ========== Visit (home) */
 .vs__top{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:clamp(28px,5vw,96px);align-items:end}
@@ -646,6 +735,16 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
 .vs-fact__tel{display:inline-flex;align-items:center;min-height:44px;margin-block:-11px;color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:rgba(22,31,90,.3);text-underline-offset:.25em;transition:color .25s,text-decoration-color .25s}
 .vs__btns{margin-top:18px}
 .vs__btns .btn{flex:1 1 100%}
+/* the route draws itself: the script masks each dotted walking line with a copy of its own path (.vs-pen, in the SVG's
+   defs) and draws that copy with stroke-dashoffset, so the dots appear along the way; the stack pin pings once (two gold
+   rings, transform and opacity) and its glow takes one breath. No script or reduced motion: no mask, the route is drawn. */
+.vs-ping{fill:none;stroke:var(--gold);stroke-width:3;opacity:0;transform-box:fill-box;transform-origin:center;pointer-events:none}
+[data-vs-route].is-ping .vs-ping{animation:vs-ping 1.8s cubic-bezier(.2,.7,.3,1) both}
+[data-vs-route].is-ping .vs-ping+.vs-ping{animation-delay:.42s}
+[data-vs-route] .vl-mp__glow{transform-box:fill-box;transform-origin:center}
+[data-vs-route].is-ping .vl-mp__glow{animation:vs-breath 2.2s var(--ease-io) both}
+@keyframes vs-ping{0%{transform:scale(.5);opacity:.95}100%{transform:scale(4.4);opacity:0}}
+@keyframes vs-breath{40%{transform:scale(1.45);opacity:1}100%{transform:scale(1)}}
 
 /* ========== Learn (home) */
 .lr__head .shead{max-width:48rem}
@@ -697,24 +796,106 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
   .vs__btns .btn{flex:1 1 100%;width:100%}
 }
 
-/* ========== reduced motion: nothing moves, nothing is hidden */
+/* ========== reduced motion: nothing moves, nothing is hidden (stars filled, route drawn) */
 @media (prefers-reduced-motion:reduce){
   .vs-fact{translate:none!important;transition:none}
   .lr-row{transition:none}
   .lr-row__arr .ic{transition:none}
+  .rv-star__win,.rv-star__fill{transform:none!important;transition:none!important}
+  .rv-star{animation:none!important}
+  [data-vs-route] .vl-mp__walk{mask:none!important}
+  .vs-ping{display:none}
+  [data-vs-route] .vl-mp__glow{animation:none!important}
+}
+
+/* ---------- home-fx.css (V2 Golden Hour, home only; docs/v2-direction.md)
+   hk-: the kinetic band between the pickup steps and the reviews (components/home-kinetic.mjs). A full-bleed deep-navy
+        band lit like the sign: two rows of giant Caligor type, row one solid paper white, row two a gold outline with a
+        faint gold haze, and the shop's product cut-outs and gold tulips floating at three depths (behind the type, level
+        with it, in front of it), the near ones over a pool of the display cases' blue light. The script
+        (02-home-fx.js, [data-hk]) adds .hk--live, and .is-on while the band is on screen: it slides the rows opposite ways
+        with the scroll and moves each object at its own depth; the bob is CSS and runs only while .is-on. Without the
+        script, and under reduced motion, the rows stand composed at their --hk-x offsets and nothing moves. The rows are
+        clipped by the band, never by the page.
+   The pickup sequence is styled in pickup-steps.css; the review stars and the map route in home-bottom.css. */
+
+.hk{position:relative;isolation:isolate;overflow:hidden;overflow:clip;height:clamp(520px,80vh,880px);color:var(--txt);background:radial-gradient(58% 64% at 50% 50%,rgba(46,63,150,.5),transparent 72%),radial-gradient(36% 46% at 6% 100%,rgba(124,195,238,.1),transparent 70%),radial-gradient(34% 44% at 96% 0%,rgba(240,211,83,.08),transparent 70%),linear-gradient(180deg,var(--navy0),var(--night) 46%,var(--navy0))}
+/* the lit seam where the navy pickup section ends */
+.hk__seam{position:absolute;top:0;left:0;right:0;z-index:4;height:1px;background:linear-gradient(90deg,transparent,rgba(240,211,83,.62) 50%,transparent);box-shadow:0 0 18px 1px rgba(240,211,83,.28)}
+.hk__stage{position:absolute;inset:0}
+
+/* ---------- the rows */
+.hk__rows{position:absolute;left:0;right:0;top:50%;z-index:2;display:grid;gap:.06em;translate:0 -50%;font:400 clamp(60px,12vw,216px)/.92 var(--fd);letter-spacing:.01em;text-transform:uppercase;pointer-events:none;user-select:none}
+.hk__row{white-space:nowrap}
+.hk__track{display:inline-flex;align-items:center;transform:translate3d(var(--hk-x,0),0,0)}
+.hk__seq{display:inline-flex;align-items:center}
+.hk__seq,.hk__w,.hk__sep{flex:none}
+.hk__sep{width:.34em;height:.34em;margin:0 .36em}
+.hk__row--a{color:var(--txt);text-shadow:0 .05em .28em rgba(3,6,24,.5)}
+.hk__row--a .hk__sep{fill:var(--gold);filter:drop-shadow(0 0 .1em rgba(240,211,83,.55))}
+.hk__row--b{color:var(--gold)}
+.hk__row--b .hk__sep{fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+/* the outline row: a gold stroke on a clear face, with a faint gold haze like a lit sign (solid gold where text-stroke
+   is not supported) */
+@supports (-webkit-text-stroke:1px #000){
+  .hk__row--b .hk__w{color:transparent;-webkit-text-stroke:max(1.2px,.011em) var(--gold);text-shadow:0 0 .2em rgba(240,211,83,.2)}
+}
+
+/* ---------- the floating things: behind the type (z 1) or in front of it (z 3) */
+.hk__obj{position:absolute;left:var(--x);top:var(--y);z-index:1;width:var(--w);translate:-50% -50%;transform:rotate(var(--r,0deg))}
+.hk__obj--front{z-index:3}
+.hk__bob{position:relative}
+.hk__pic,.hk__pic img,.hk__emblem{display:block;width:100%;height:auto}
+.hk__obj--front .hk__pic img{filter:drop-shadow(0 22px 22px rgba(3,6,24,.62))}
+.hk__obj--back .hk__pic img{filter:brightness(.74) saturate(.82) drop-shadow(0 12px 14px rgba(3,6,24,.5))}
+/* the display cases' blue light, pooled under the near products (it stays while the product bobs above it) */
+.hk__obj--front:not(.hk__obj--tulip)::before{content:"";position:absolute;left:4%;right:4%;bottom:-12%;height:30%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(124,195,238,.3),rgba(124,195,238,0));pointer-events:none}
+.hk__emblem{filter:drop-shadow(0 0 16px rgba(240,211,83,.38)) drop-shadow(0 12px 16px rgba(3,6,24,.55))}
+.hk__obj--back .hk__emblem{opacity:.62}
+
+/* ---------- live (the script): rows and objects on their own layers, a slow bob that runs only while on screen */
+.hk--live .hk__track,.hk--live .hk__obj{will-change:transform}
+@keyframes hk-bob{from{transform:translate3d(0,-7px,0) rotate(-1.4deg)}to{transform:translate3d(0,8px,0) rotate(1.4deg)}}
+@media (prefers-reduced-motion:no-preference){
+  .hk--live .hk__bob{animation:hk-bob var(--bt,8s) var(--ease-io) var(--bd,0s) infinite alternate;animation-play-state:paused}
+  /* .is-rest: five seconds after the last scroll (02-home-fx.js), so the bob never runs on its own (WCAG 2.2.2) */
+  .hk--live.is-on:not(.is-held):not(.is-rest) .hk__bob{animation-play-state:running}
+}
+
+/* ---------- phones: a shorter band, larger type for the width, five things placed for the narrow frame */
+@media (max-width:43.6875em){
+  .hk{height:clamp(400px,62vh,560px)}
+  .hk__rows{font-size:17vw}
+  .hk__obj{left:var(--xm,var(--x));top:var(--ym,var(--y));width:var(--wm,var(--w))}
+  .hk__obj--nm{display:none}
+}
+
+/* ---------- reduced motion: composed rows, still products */
+@media (prefers-reduced-motion:reduce){
+  .hk__track{transform:translate3d(var(--hk-x,0),0,0)!important}
+  .hk__obj{transform:rotate(var(--r,0deg))!important}
+  .hk__bob{animation:none!important}
 }
 
 /* ---------- home-middle.css (V2 Golden Hour, owner HOME-B; docs/v2-direction.md)
-   sy-: "Seven years to this corner" on paper. Each year has a picture in a frame: an ink drawing mounted on white, the
-        gold tulip emblem on navy (2018), the client's photo of the building (the opening). Without the script (or under
-        reduced motion) the years are a grid (wide) or a list (narrow); with it, on wide screens, the rail pins and slides
-        sideways with the scroll and the year at the reading line is lit. The pinned rail must fit a 1280 x 720 screen,
-        so its frames take their height from the screen's. */
+   sy-: "Seven years to this corner" on paper. Owner, 2026-12-11: no picture container, one illustration style, the
+        drawing on the left and the words on the right, the words overlapping the drawing a little. Every year is a navy
+        ink drawing straight on the paper (tools/ink-drawings.py, transparent: no card, box, border or shadow), shown at
+        one scale (--k px per pixel of its largest file) so the line weight matches from year to year. The words start
+        --ov inside the drawing's right edge (6 to 12 percent of each drawing's width); the ink is lighter there and a
+        soft paper halo sits behind the words, so they stay clear of the lines.
+        Without the script, under reduced motion and on narrow screens the years are a list; with the script on wide
+        screens the rail pins and slides sideways with the scroll and the year at its reading point is lit. With the
+        script and motion allowed (.is-ink) each drawing waits as a faint under-drawing and inks in, a soft diagonal
+        wipe with a small settle (transforms only): with the scroll on the rail, once in 380 ms as it comes into view in
+        the list. The pinned rail must fit a 1280 x 720 screen. */
 
 .sy [data-cinch] .cw{display:inline-block;white-space:nowrap}
 
 /* ========== Seven years to this corner */
-.sy{overflow:visible;padding-bottom:clamp(96px,9vw,140px)}
+/* --fw: the list's drawing column (as wide as the widest drawing); --k: px per pixel of a drawing's largest file;
+   --ov: how far the words reach into the drawing (63 px of the file: 6 to 12 percent of each drawing) */
+.sy{--fw:clamp(104px,34vw,440px);--k:calc(var(--fw) / var(--iwmax,1000));--ov:calc(63 * var(--k));overflow:visible;padding-bottom:clamp(96px,9vw,140px)}
 .sy__glow{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(56% 46% at 86% 0%,rgba(240,211,83,.18),transparent 70%),radial-gradient(46% 40% at 0% 100%,rgba(46,63,150,.09),transparent 70%)}
 
 .sy__intro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,96px);align-items:end}
@@ -727,65 +908,76 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
 .sy__cn{font:400 clamp(40px,4.2vw,64px)/1 var(--fd);letter-spacing:.01em;color:var(--navy);font-variant-numeric:tabular-nums}
 .sy__cl{font-size:15.5px;line-height:1.4;color:var(--inks)}
 
-/* the rail: a list on narrow screens, a five-column grid on wide ones (until the script makes it scrub) */
+/* the years: a list, drawing left and words right (until the script makes the rail scrub) */
 .sy__scrub{position:relative;margin-top:clamp(52px,6vw,92px)}
 .sy__pin{position:relative}
 .sy__rail{position:relative}
-.sy__track{list-style:none;margin:0 auto;padding:0 var(--gut);max-width:calc(1360px + 2 * var(--gut));display:grid;grid-template-columns:minmax(0,1fr)}
-.sy__yr{position:relative;display:grid;align-content:start;gap:12px;min-width:0;padding:0 0 34px 34px}
-.sy__yr::before{content:"";position:absolute;left:6px;top:8px;bottom:0;width:1px;background:rgba(22,31,90,.18)}
-.sy__yr:last-child::before{bottom:auto;height:24px}
-.sy__dot{position:absolute;left:0;top:2px;width:13px;height:13px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 2px var(--navy);transition:background-color .45s var(--ease),box-shadow .45s var(--ease),scale .45s var(--ease)}
-.sy__y{position:relative;padding-top:26px;font:400 clamp(56px,12vw,96px)/.86 var(--fd);letter-spacing:.01em;color:var(--navy);white-space:nowrap;transition:color .5s var(--ease),text-shadow .5s var(--ease)}
-.sy__y small{position:absolute;left:0;top:0;font:600 13px/1.3 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:var(--navy)}
+.sy__track{list-style:none;margin:0 auto;padding:0 var(--gut);max-width:calc(1360px + 2 * var(--gut));display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(56px,8vw,104px)}
+/* the drawing column is the widest drawing; each drawing sits against the words, which start --ov inside it */
+.sy__yr{position:relative;display:grid;grid-template-columns:[fig] calc(var(--fw) - var(--ov)) [txt] var(--ov) [fig-end] minmax(0,1fr) [end];align-items:start;min-width:0;max-width:980px}
+/* the ink is at 35 percent under the words (the drawing's last --ov) and comes back to full over the next 1.6 --ov */
+.sy__fig{grid-column:fig / fig-end;grid-row:1;justify-self:end;position:relative;width:calc(var(--iw) * var(--k));aspect-ratio:var(--iw) / var(--ih);margin:0;overflow:clip;-webkit-mask:linear-gradient(270deg,rgba(0,0,0,.35) var(--ov),#000 calc(var(--ov) * 2.6));mask:linear-gradient(270deg,rgba(0,0,0,.35) var(--ov),#000 calc(var(--ov) * 2.6))}
+.sy__ink,.sy__inkin{position:absolute;inset:0}
+.sy__inkin picture,.sy__inkin img{display:block;width:100%;height:100%}
+/* the words sit above the drawing (z-index on the grid item, so the year's link still covers the whole year) */
+.sy__txt{--halo:0 0 1px var(--paper),0 0 1px var(--paper),0 0 2px var(--paper),0 0 3px var(--paper),0 0 5px var(--paper),0 0 9px var(--paper);grid-column:txt / end;grid-row:1;z-index:1;display:grid;gap:12px;align-content:start;justify-items:start;min-width:0;text-shadow:var(--halo)}
+.sy__y{position:relative;padding-top:26px;font:400 clamp(56px,12vw,96px)/.86 var(--fd);letter-spacing:.01em;color:var(--navy);white-space:nowrap;text-shadow:0 0 .02em var(--paper),0 0 .02em var(--paper),0 0 .06em var(--paper),0 0 .12em var(--paper);transition:color .5s var(--ease),text-shadow .5s var(--ease)}
+.sy__y small{position:absolute;left:0;top:0;font:600 13px/1.3 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:var(--navy);text-shadow:var(--halo)}
 .sy__body{display:grid;gap:10px;justify-items:start}
 .sy__n{font:700 13px/1 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--inks)}
-.sy__t{font:400 clamp(24px,2.1vw,32px)/1.08 var(--fd);letter-spacing:.01em;color:var(--ink)}
+.sy__t{font:400 clamp(24px,2.1vw,32px)/1.08 var(--fd);letter-spacing:.01em;color:var(--ink);text-shadow:none}
 /* the link is at least 44 px tall (the label centred in it); the underline draws under the words on every line */
 .sy__a{display:inline-block;padding-block:max(0px,calc((44px - 1.08em) / 2));color:inherit;text-decoration:none;transition:color .3s}
-.sy__al{background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-size .5s var(--ease)}
+/* the title's halo is a drop shadow so it sits behind the underline too (a text shadow would cover it) */
+.sy__al{background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone;filter:drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 3px var(--paper)) drop-shadow(0 0 5px var(--paper));transition:background-size .5s var(--ease)}
 .sy__a::after{content:"";position:absolute;inset:0;z-index:1}
 .sy__a:focus-visible{outline:none}
 .sy__yr:has(.sy__a:focus-visible){outline:2px solid var(--navy);outline-offset:8px;border-radius:var(--r-sm)}
 .sy__yr:focus-within .sy__a{color:var(--navy)}
 .sy__yr:focus-within .sy__al{background-size:100% 1.5px}
 .sy__p{max-width:40ch;color:var(--inks);font-size:16.5px;line-height:1.6}
-/* the year's picture: a white mount with a thin navy edge; drawings sit whole inside it, the photo fills it */
-.sy__fig{position:relative;overflow:hidden;width:100%;max-width:520px;aspect-ratio:16/10;margin:0 0 6px;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--inkl),0 24px 44px -30px rgba(22,31,90,.4)}
-.sy__fig picture,.sy__fig img{display:block;width:100%;height:100%}
-.sy__fig--ink img{object-fit:contain;padding:6% 8%}
-.sy__yr:first-child .sy__fig--ink img{padding:4% 8%}
-.sy__fig--photo img{object-fit:cover;object-position:50% 40%}
-.sy__fig--seal{display:grid;place-items:center;background:radial-gradient(90% 80% at 30% 0%,rgba(92,122,255,.4),transparent 70%),linear-gradient(165deg,var(--navy2),var(--navy) 58%,var(--navy0));box-shadow:inset 0 0 0 1px rgba(240,211,83,.6),inset 0 0 0 6px var(--navy),inset 0 0 0 7px rgba(240,211,83,.3),0 24px 44px -30px rgba(22,31,90,.5)}
-.sy__fig--seal img{width:44%;height:auto;filter:drop-shadow(0 0 10px rgba(240,211,83,.45))}
-.sy__yr.is-on .sy__y{color:var(--navy);text-shadow:0 18px 40px rgba(46,63,150,.18)}
+.sy__dot{display:none;position:absolute;left:0;top:2px;width:13px;height:13px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 2px var(--navy);transition:background-color .45s var(--ease),box-shadow .45s var(--ease),scale .45s var(--ease)}
+.sy__yr.is-on .sy__y{color:var(--navy);text-shadow:0 0 .02em var(--paper),0 0 .02em var(--paper),0 0 .06em var(--paper),0 0 .12em var(--paper),0 18px 40px rgba(46,63,150,.18)}
 .sy__yr.is-on .sy__dot{background:var(--gold);box-shadow:0 0 0 5px rgba(240,211,83,.28),0 0 22px rgba(240,211,83,.85);scale:1.15}
 .sy__meter{display:none}
 
+/* wide list (no script or reduced motion): the years step left and right down the page */
 @media (min-width:75em){
-  .sy__track{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(18px,2vw,30px)}
-  .sy__yr{padding:30px 0 0}
-  .sy__fig{aspect-ratio:4/3;max-width:none}
-  .sy__yr::before,.sy__yr:last-child::before{left:0;right:calc(clamp(18px,2vw,30px) * -1);top:6px;bottom:auto;width:auto;height:1px}
-  .sy__yr:last-child::before{right:0}
-  .sy__y{font-size:clamp(64px,6.2vw,92px)}
+  .sy__yr:nth-child(even){margin-left:auto}
 }
 
-/* live (script, wide screen, motion allowed): the rail pins for --sy-dist of scroll and slides sideways */
+/* live (script, wide screen, motion allowed): the rail pins for --sy-dist of scroll and slides sideways. Each year is
+   its own drawing's width plus the words (--tw) and a gap; a hairline with a dot per year runs along the top. */
+.sy.is-live{--k:min(clamp(.3px,.03vw,.46px),calc((100svh - 260px) / var(--ihmax,900)));--tw:clamp(260px,21vw,320px);--gap:clamp(48px,5vw,88px)}
 .sy.is-live .sy__scrub{height:calc(var(--sy-ch,560px) + var(--sy-dist,0px))}
 .sy.is-live .sy__pin{position:sticky;top:max(calc(var(--hh) + 12px),calc((100svh + var(--hh) - var(--sy-ch,560px)) / 2));padding-block:18px;overflow:hidden;overflow-x:clip;overflow-y:visible}
 .sy.is-live .sy__track{display:flex;width:max-content;max-width:none;margin:0;gap:0;padding-inline:max(var(--gut),calc((100vw - 1360px) / 2)) max(var(--gut),calc((100vw - 1360px) / 2 + 8vw));will-change:transform}
-.sy.is-live .sy__yr{flex:none;width:clamp(400px,36vw,560px);padding:34px clamp(48px,5vw,88px) 0 0}
-.sy.is-live .sy__yr::before{left:0;right:0;top:6px;bottom:auto;width:auto;height:1px}
+.sy.is-live .sy__yr{flex:none;grid-template-columns:[fig] calc(var(--iw) * var(--k) - var(--ov)) [txt] var(--ov) [fig-end] var(--tw) [end];max-width:none;margin:0;padding:34px var(--gap) 0 0}
+.sy.is-live .sy__yr::before{content:"";position:absolute;left:0;right:0;top:6px;height:1px;background:rgba(22,31,90,.18)}
 .sy.is-live .sy__yr:last-child::before{right:auto;width:64px}
-.sy.is-live .sy__y{font-size:clamp(72px,7vw,120px)}
-.sy.is-live .sy__fig{aspect-ratio:auto;max-width:none;height:clamp(140px,25vh,270px)}
+.sy.is-live .sy__dot{display:block}
+.sy.is-live .sy__y{font-size:clamp(72px,6.4vw,112px)}
 .sy.is-live .sy__meter{display:flex;align-items:center;gap:18px;margin-top:clamp(32px,5vh,56px)}
 .sy__bar{position:relative;flex:1;height:2px;overflow:hidden;border-radius:2px;background:var(--inkl)}
 .sy__bar i{position:absolute;inset:0;background:linear-gradient(90deg,var(--navy),var(--gold));transform-origin:0 50%;transform:scaleX(0)}
 .sy__hint{display:inline-flex;align-items:center;gap:10px;font:700 13px/1 var(--fb);letter-spacing:.2em;text-transform:uppercase;color:var(--inks)}
 .sy__arrow .ic{width:18px;height:18px;animation:sy-nudge 1.8s var(--ease-io) infinite}
 @keyframes sy-nudge{0%,100%{translate:0 0}50%{translate:6px 0}}
+
+/* inking in (script and motion allowed only). The drawing's wrapper (.sy__ink, 3.3 drawings wide) carries a diagonal
+   mask: full ink before its middle, a faint under-drawing (10 percent) after it. Sliding the wrapper 1.1 drawing widths
+   right while the picture inside slides back the same amount moves only the mask's soft edge across the drawing, top
+   left to bottom right, so the motion is transforms only. --sy-ink: 0 under-drawing, 1 inked (the list sets it with
+   .is-inked and a 380 ms transition; the rail sets it on each year as the scroll goes). Not --ink: that is the
+   site's navy text token. */
+@media (prefers-reduced-motion:no-preference){
+  .sy.is-ink .sy__yr{--sy-ink:0}
+  .sy.is-ink .sy__yr.is-inked{--sy-ink:1}
+  .sy.is-ink .sy__ink{inset:0 -115%;-webkit-mask:linear-gradient(115deg,#000 46%,rgba(0,0,0,.1) 54%);mask:linear-gradient(115deg,#000 46%,rgba(0,0,0,.1) 54%);transform:translate3d(calc((var(--sy-ink) * 2 - 1) * 33.3333%),0,0);transition:transform .38s var(--ease-io)}
+  .sy.is-ink .sy__inkin{inset:0 auto;left:calc(100% * 1.15 / 3.3);width:calc(100% / 3.3);transform:translate3d(calc((1 - var(--sy-ink) * 2) * 110%),0,0);transition:transform .38s var(--ease-io)}
+  .sy.is-ink .sy__inkin picture{transform:translate3d(0,calc((1 - var(--sy-ink)) * 5px),0) scale(calc(1 + (1 - var(--sy-ink)) * .012));transition:transform .38s var(--ease)}
+  .sy.is-ink.is-live .sy__ink,.sy.is-ink.is-live .sy__inkin,.sy.is-ink.is-live .sy__inkin picture{transition:none;will-change:transform}
+}
 
 .sy__outro{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(20px,3vw,48px);margin-top:clamp(48px,6vw,84px);padding-top:clamp(28px,3vw,40px);border-top:1px solid var(--inkl)}
 .sy__badge{display:inline-flex;align-items:center;gap:12px;font:700 13px/1.25 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--navy)}
@@ -811,11 +1003,21 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
 @media (max-width:43.6875em){
   .sy__outro .row-btns .btn{width:100%}
 }
+/* phones: the words keep at least 60 percent of the row (the drawing column is 34vw) */
+@media (max-width:26em){
+  .sy__txt{gap:10px}
+  .sy__t{font-size:22px}
+  .sy__p{font-size:15px;line-height:1.55}
+}
 
-/* ========== reduced motion: nothing moves, nothing is hidden */
+/* ========== reduced motion: nothing moves, nothing is hidden (the ink rules above need motion allowed) */
 @media (prefers-reduced-motion:reduce){
   .sy__arrow .ic{animation:none!important}
   .sy__dot{transition:none}
+}
+/* print: every drawing inked */
+@media print{
+  .sy .sy__yr{--sy-ink:1!important}
 }
 
 /* home-top.css (V2 "Golden Hour", HOME-A): the approach, the counter and the ticker.
@@ -988,6 +1190,20 @@ html:has([data-rv-skip])::view-transition-new(root){animation-name:vt-fade}
 .ap.is-live .ap-sc{position:absolute;inset:0;aspect-ratio:auto;border-radius:0;box-shadow:none;background:var(--night);visibility:hidden;opacity:0}
 .ap.is-live .ap-sc.is-on{visibility:visible}
 .ap.is-live.is-pinned .ap-sc.is-on .ap-sc__cam{will-change:transform}
+/* the camera box: hero.js lays it exactly over each photo (its cover fit in the frame) while the walk is live, so the
+   camera's focus points are true photo points and the lamp glows stay on the lamps */
+.ap.is-live.ap--geo .ap-sc__cam{inset:auto;transform-origin:0 0}
+.ap-sc__glows{display:none}
+.ap.is-live.ap--geo .ap-sc__glows{display:block;position:absolute;inset:0;pointer-events:none}
+.ap-glow{position:absolute;left:var(--gx);top:var(--gy);width:var(--gs);aspect-ratio:1;translate:-50% -50%;border-radius:50%;opacity:var(--gi);mix-blend-mode:screen;background:radial-gradient(closest-side,rgba(255,238,200,.85) 0%,rgba(255,208,136,.4) 28%,rgba(255,188,108,.12) 60%,rgba(255,180,96,0) 100%)}
+@keyframes ap-breathe{0%{opacity:calc(var(--gi) * .5);scale:.9}100%{opacity:var(--gi);scale:1.08}}
+@media (prefers-reduced-motion:no-preference){
+  .ap.is-live.ap--geo .ap-sc.is-on .ap-glow{animation:ap-breathe var(--gt,4.4s) ease-in-out var(--gd,0s) infinite alternate}
+  .ap.is-live.ap--geo.ap-rest .ap-sc.is-on .ap-glow,.ap.is-live.ap--geo.ap-still .ap-sc.is-on .ap-glow{animation-play-state:paused}
+}
+/* the dust in the light (drawn by hero.js): over the scenes, under the captions */
+.ap__dust{display:none}
+.ap.is-live .ap__dust{display:block;position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}
 
 /* tall (phones, portrait tablets): the lot fills the screen; the rooms sit in the top part of it, as the front does at
    first, so the counters stay above the captions, and blend into the navy below */
@@ -2164,7 +2380,10 @@ html.no-js .sp-frame__load{display:none}
 
 /* ---------- pickup-steps.css (V2 Golden Hour, owner HOME-B, prefix pk-; docs/v2-direction.md)
    Home (.pk, navy): compact, no photo (owner, 2026-12-11). Three steps in a row (a list on phones), each led by a large
-   sign-plate badge with its icon in gold and a gold step tab; a thin line runs from badge to badge. No script.
+   sign-plate badge with its icon in gold and a gold step tab; a gold line runs from badge to badge (across, or down on
+   phones). The sequence: 02-home-fx.js adds .is-seq to the list and .is-lit to each step as the list passes through the
+   screen, and scales each line's fill; an unlit badge sits a little smaller under a navy veil, a lit one pops back and
+   glows. The markup is the final state (all lit, every line full): no script and reduced motion show exactly that.
    Order Ahead page: "How it works" plates on paper (.pk-oa) and "The counter" on navy (.pk-ct, id="counter"), with the
    shop's own photo of the counter under the hanging Pick-up here plaque. */
 
@@ -2177,11 +2396,20 @@ html.no-js .sp-frame__load{display:none}
 .pk__btns{grid-area:btns;margin-top:0;justify-content:flex-end}
 .pk__steps{grid-area:steps;list-style:none;margin:clamp(40px,4.4vw,60px) 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--pk-gap)}
 .pk-step{position:relative;min-width:0}
-/* the line from one badge to the next */
-.pk-step:not(:last-child)::after{content:"";position:absolute;top:calc(var(--pk-b) / 2);left:calc(var(--pk-b) + 20px);right:calc(20px - var(--pk-gap));height:1px;background:linear-gradient(90deg,rgba(240,211,83,.75),rgba(92,122,255,.55));pointer-events:none}
-.pk-step__badge{position:relative;display:grid;place-items:center;width:var(--pk-b);height:var(--pk-b);border-radius:var(--r-sm);color:var(--gold);background:radial-gradient(110% 90% at 30% 0%,rgba(92,122,255,.42),transparent 70%),linear-gradient(165deg,var(--navy2),var(--navy0));box-shadow:inset 0 0 0 1px rgba(240,211,83,.66),inset 0 0 0 5px var(--navy),inset 0 0 0 6px rgba(240,211,83,.3),0 26px 44px -24px rgba(0,0,0,.75),0 0 44px -16px rgba(240,211,83,.35);transition:translate .45s var(--ease),box-shadow .45s var(--ease)}
-.pk-step__badge .pk-ic{width:52%;height:52%;filter:drop-shadow(0 0 8px rgba(240,211,83,.35))}
-.pk-step__n{position:absolute;top:-10px;right:-12px;display:grid;place-items:center;min-width:36px;height:28px;padding:0 7px;border-radius:var(--r-xs);background:var(--gold);color:var(--navy);font:700 14px/1 var(--fb);letter-spacing:.06em;font-variant-numeric:tabular-nums;box-shadow:0 8px 16px -8px rgba(0,0,0,.7)}
+/* the line from one badge to the next: a faint gold track, and the lit fill (scaled by the script; full without it) */
+.pk-step__rail{position:absolute;top:calc(var(--pk-b) / 2 - 1px);left:calc(var(--pk-b) + 20px);right:calc(20px - var(--pk-gap));height:2px;border-radius:2px;background:rgba(240,211,83,.16);pointer-events:none}
+.pk-step__fill{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--gold),var(--gold2));box-shadow:0 0 12px rgba(240,211,83,.55);transform-origin:0 50%}
+.pk-step__badge{position:relative;display:grid;place-items:center;width:var(--pk-b);height:var(--pk-b);border-radius:var(--r-sm);color:var(--gold);background:radial-gradient(110% 90% at 30% 0%,rgba(92,122,255,.42),transparent 70%),linear-gradient(165deg,var(--navy2),var(--navy0));box-shadow:inset 0 0 0 1px rgba(240,211,83,.66),inset 0 0 0 5px var(--navy),inset 0 0 0 6px rgba(240,211,83,.3),0 26px 44px -24px rgba(0,0,0,.75),0 0 44px -16px rgba(240,211,83,.35);scale:1;transition:translate .45s var(--ease),box-shadow .45s var(--ease),scale .6s cubic-bezier(.34,1.56,.64,1)}
+/* switched on: a gold edge and a glow around the badge (opacity only) */
+.pk-step__glow{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(240,211,83,.9),inset 0 0 22px -6px rgba(240,211,83,.45),0 0 34px -6px rgba(240,211,83,.6),0 0 80px -16px rgba(240,211,83,.42);transition:opacity .5s var(--ease);pointer-events:none}
+/* switched off: a navy veil over the badge (opacity only) */
+.pk-step__badge::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;background:rgba(10,15,51,.64);opacity:0;transition:opacity .35s var(--ease);pointer-events:none}
+.pk-step__badge .pk-ic{position:relative;z-index:1;width:52%;height:52%;filter:drop-shadow(0 0 8px rgba(240,211,83,.35))}
+.pk-step__n{position:absolute;z-index:3;top:-10px;right:-12px;display:grid;place-items:center;min-width:36px;height:28px;padding:0 7px;border-radius:var(--r-xs);background:var(--gold);color:var(--navy);font:700 14px/1 var(--fb);letter-spacing:.06em;font-variant-numeric:tabular-nums;box-shadow:0 8px 16px -8px rgba(0,0,0,.7);transition:opacity .35s var(--ease)}
+.pk__steps.is-seq .pk-step:not(.is-lit) .pk-step__badge{scale:.9}
+.pk__steps.is-seq .pk-step:not(.is-lit) .pk-step__badge::after{opacity:1}
+.pk__steps.is-seq .pk-step:not(.is-lit) .pk-step__glow{opacity:0}
+.pk__steps.is-seq .pk-step:not(.is-lit) .pk-step__n{opacity:.55}
 .pk-step__b{min-width:0}
 .pk-step__h{margin-top:24px;font:400 clamp(21px,1.8vw,27px)/1.1 var(--fd);letter-spacing:.01em;color:var(--txt)}
 .pk-step__p{margin-top:10px;max-width:36ch;color:var(--soft);font-size:16.5px;line-height:1.55}
@@ -2233,7 +2461,9 @@ html.no-js .sp-frame__load{display:none}
   .pk__steps{grid-template-columns:minmax(0,1fr);gap:0;margin-top:clamp(28px,4vw,40px)}
   .pk-step{display:grid;grid-template-columns:var(--pk-b) minmax(0,1fr);column-gap:20px;align-items:start;padding-block:20px;border-top:1px solid var(--line)}
   .pk-step:last-child{border-bottom:1px solid var(--line)}
-  .pk-step:not(:last-child)::after{display:none}
+  /* the line runs down the badge column, from under one badge to just above the next */
+  .pk-step__rail{top:calc(var(--pk-b) + 30px);bottom:-10px;left:calc(var(--pk-b) / 2 - 1px);right:auto;width:2px;height:auto}
+  .pk-step__fill{transform-origin:50% 0}
   .pk-step__h{margin-top:4px}
   .pk-oa__list{grid-template-columns:minmax(0,1fr)}
   .pk-oa__list::before{left:clamp(52px,7vw,58px);right:auto;top:4%;bottom:4%;width:1px;height:auto;background:linear-gradient(transparent,rgba(240,211,83,.95) 10%,rgba(46,63,150,.6) 50%,rgba(240,211,83,.95) 90%,transparent)}
@@ -2249,9 +2479,12 @@ html.no-js .sp-frame__load{display:none}
   .pk__btns .btn{width:100%}
 }
 
-/* ========== reduced motion: nothing moves */
+/* ========== reduced motion: nothing moves, every step lit, every line full */
 @media (prefers-reduced-motion:reduce){
-  .pk-step__badge{transition:none;translate:none!important}
+  .pk-step__badge{transition:none;translate:none!important;scale:1!important}
+  .pk-step__fill{transform:none!important}
+  .pk-step__badge::after{opacity:0!important}
+  .pk-step__glow,.pk-step__n{opacity:1!important;transition:none}
 }
 
 /* ---------- reviews-carousel.css (V2 Golden Hour, owner HOME-B, prefix rv-; docs/v2-direction.md)
